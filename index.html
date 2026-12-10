@@ -1104,6 +1104,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   function draai(dyaw, dpitch) {
     const pv = pivot || [view.cx, view.cy, view.cz], a = [0, 0, 0], b = [0, 0, 0];
     projectie(pv[0], pv[1], pv[2], a);
+    if (Math.cos(view.pitch) < 0) dyaw = -dyaw;   // ondersteboven: horizontaal slepen moet nog steeds dezelfde kant op draaien
     view.yaw += dyaw; view.pitch += dpitch;
     const T = 2 * Math.PI; view.yaw = ((view.yaw % T) + T) % T; if (view.yaw > Math.PI) view.yaw -= T; view.pitch = ((view.pitch % T) + T) % T; if (view.pitch > Math.PI) view.pitch -= T;
     projectie(pv[0], pv[1], pv[2], b);
