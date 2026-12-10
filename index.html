@@ -36,6 +36,9 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 #info .v{font-family:Consolas,monospace}
 #info .ed{cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #info .code{font:12px Consolas,monospace;background:#12151d;padding:2px 6px;margin:2px 0;color:#ffe9a0;overflow-x:auto;white-space:pre}
+#bar button.gr.on{background:#1f9d55;border-color:#2fbf6c}
+#app.h-tools:not(.full) #tools{display:none}
+#app.h-code:not(.full) #codeWrap{display:none}
 #bar button.on{background:#7a2b6d;border-color:#b24aa3}
 #mini{display:none;position:absolute;top:6px;right:6px;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 12px);z-index:4}
 #mini button{background:rgba(30,40,62,.88);color:#e6e9f2;border:1px solid #3d4c6c;border-radius:4px;padding:7px 10px;font:inherit;cursor:pointer}
@@ -110,6 +113,9 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  #main{flex-direction:column;flex:none}
  #view{order:1;flex:none;height:58vh;min-height:320px}
  #tools{order:2;width:100%;height:26vh;border-right:0;border-top:1px solid #2b3040}
+ #app.h-tools:not(.full) #view{height:84vh}
+ #app.h-code:not(.full) #view{height:90vh}
+ #app.h-tools.h-code:not(.full) #view{height:90vh}
  #codeGrip{left:0;right:0;top:-10px;bottom:auto;width:auto;height:20px;margin:0;cursor:ns-resize}
  #codeGrip i{width:56px;height:5px}
  #codeWrap{order:3;width:100%;height:var(--codeH,38vh);border-left:0;border-top:1px solid #2b3040}
@@ -129,7 +135,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button data-stand="iso">3D</button><button data-stand="boven">Boven</button><button data-stand="voor">Voor</button><button data-stand="rechts">Rechts</button>
   <button id="fit">Alles in beeld</button><button id="pivot">⌖ Draaipunt kiezen</button>
-  <button id="vol">⛶ Volledig beeld</button><button id="sim">▶ Simuleer</button><label>snelheid <input type="range" id="snel" min="1" max="12" value="5"></label>
+  <button id="tTools" class="gr on">☰ Tools</button><button id="tCode" class="gr on">{ } Code</button><button id="vol">⛶ Volledig beeld</button><button id="sim">▶ Simuleer</button><label>snelheid <input type="range" id="snel" min="1" max="12" value="5"></label>
   <span class="sp"></span>
   <span class="hint" style="color:#667">rechtermuis = draaien · klik baan = info · klik bolletje = tool aan/uit · linker slepen = schuiven · wiel = zoomen · ↑↓ = regel</span>
  </div>
@@ -2026,7 +2032,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   $('recent').addEventListener('click', ev => { ev.stopPropagation(); if ($('recentLijst').style.display === 'block') $('recentLijst').style.display = 'none'; else recentToon(); });
   document.addEventListener('click', ev => { if (!ev.target.closest('#recentLijst')) $('recentLijst').style.display = 'none'; });
   if (typeof VOORBEELD_NC === 'string') laadTekst(VOORBEELD_NC, '0948_1_REV-7_ZAYER.H (voorbeeld)');
-  window.__ncinsight = { laadTekst, get res() { return res; }, kiesTool, kiesRegel, view, tekenen, fitAlles };
+  window.__ncinsight = { laadTekst, get res() { return res; }, kiesTool, kiesRegel, view, tekenen, fitAlles, scrollNaarRegel, get selLine() { return selLine; } };
 })();
 
 // --- code-venster groter/kleiner slepen ---
@@ -2052,6 +2058,25 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   });
   const stop = () => { if (act) { act = false; window.dispatchEvent(new Event('resize')); } };
   g.addEventListener('pointerup', stop); g.addEventListener('pointercancel', stop);
+})();
+
+// --- Tools / Code aan- en uitzetten in de gewone weergave ---
+(function () {
+  const app = document.getElementById('app'), bT = document.getElementById('tTools'), bC = document.getElementById('tCode');
+  if (!bT || !bC) return;
+  const zet = () => {
+    bT.classList.toggle('on', !app.classList.contains('h-tools'));
+    bC.classList.toggle('on', !app.classList.contains('h-code'));
+    try { localStorage.setItem('ncinsight-paneel', JSON.stringify({ t: app.classList.contains('h-tools'), c: app.classList.contains('h-code') })); } catch (e) {}
+  };
+  try { const o = JSON.parse(localStorage.getItem('ncinsight-paneel') || 'null'); if (o) { app.classList.toggle('h-tools', !!o.t); app.classList.toggle('h-code', !!o.c); } } catch (e) {}
+  zet();
+  const ná = () => setTimeout(() => { window.dispatchEvent(new Event('resize')); }, 60);
+  bT.addEventListener('click', () => { app.classList.toggle('h-tools'); zet(); ná(); });
+  bC.addEventListener('click', () => {
+    app.classList.toggle('h-code'); zet(); ná();
+    if (!app.classList.contains('h-code')) setTimeout(() => { const h = window.__ncinsight; if (h && h.res) { const n = h.selLine || 0; if (n && h.scrollNaarRegel) h.scrollNaarRegel(n); } }, 120);
+  });
 })();
 </script>
 <script>if('serviceWorker'in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script></body></html>
