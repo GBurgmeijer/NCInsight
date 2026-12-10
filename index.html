@@ -198,7 +198,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       segs: [],             // vlak: x0,y0,z0,x1,y1,z1
       meta: [],             // {line, tool, flags(1=rapid,2=boog), sec}
       secties: [],          // {naam, tool, regel}
-      gaten: [],            // {x,y,z,line,tool}
+      gaten: [], waarschuwingen: [],            // {x,y,z,line,tool}
       onbekend: 0
     };
   }
@@ -697,8 +697,9 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
           else if (B.tool && vertKop) { vertKop = false; B.tool.haakseKop = true; zetFrame('TOFFL: haakse kop', regel); }
         }
         // ROTH(hoek[,x,y,z]) = C-as van de kop, ROTU(hoek) = B-as
-        const mhu = /^\s*ROT([HU])\s*\(\s*(NaN|[-+]?\d*\.?\d+)\s*(?:,\s*([-+]?\d*\.?\d+)\s*,\s*([-+]?\d*\.?\d+)\s*,\s*([-+]?\d*\.?\d+)\s*)?\)/.exec(schoon);
+        const mhu = /^\s*ROT([HU])\s*\(\s*(NaN|[-+]?\d*\.?\d+)\s*(?:,\s*([-+]?\d*\.?\d+)\s*,\s*([-+]?\d*\.?\d+)\s*,\s*([-+]?\d*\.?\d+)\s*)?(?:\)|\s*$)/.exec(schoon);
         if (mhu) {
+          if (!schoon.includes(')')) res.waarschuwingen.push({ regel, tekst: 'ROT' + mhu[1] + '( mist het sluithaakje )' });
           const wv = parseFloat(mhu[2]);
           if (!isNaN(wv)) {
             if (mhu[1] === 'H') kopC = wv; else kopB = wv;
@@ -991,6 +992,11 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     if (behoud) { bouwToolLijst(); bouwVlakChips(); }
     status(`${res.dialect} · ${res.nLines} regels · ${res.tools.length} tools · ${res.segs.length / 6 | 0} bewegingen · ${res.gaten.length} gaten · ${(performance.now() - t0) | 0} ms` +
       (res.onbekend ? ` · ${res.onbekend} regels met Q-parameters niet getekend` : ''));
+    if (!behoud && res.waarschuwingen && res.waarschuwingen.length) {
+      const w = res.waarschuwingen, el = $('toast');
+      el.textContent = '⚠ Fout in de code: ' + w.slice(0, 3).map(x => 'regel ' + x.regel + ': ' + x.tekst).join(' · ') + (w.length > 3 ? ' · +' + (w.length - 3) + ' meer' : '') + ' (toch gelezen alsof het haakje er staat)';
+      el.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { el.style.display = 'none'; }, 12000);
+    }
   }
 
   function zetBestandLabel() {
@@ -1098,7 +1104,8 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   function draai(dyaw, dpitch) {
     const pv = pivot || [view.cx, view.cy, view.cz], a = [0, 0, 0], b = [0, 0, 0];
     projectie(pv[0], pv[1], pv[2], a);
-    view.yaw += dyaw; view.pitch = Math.max(-1.5708, Math.min(1.5708, view.pitch + dpitch));
+    view.yaw += dyaw; view.pitch += dpitch;
+    const T = 2 * Math.PI; view.yaw = ((view.yaw % T) + T) % T; if (view.yaw > Math.PI) view.yaw -= T; view.pitch = ((view.pitch % T) + T) % T; if (view.pitch > Math.PI) view.pitch -= T;
     projectie(pv[0], pv[1], pv[2], b);
     view.ox += a[0] - b[0]; view.oy += a[1] - b[1];
   }
