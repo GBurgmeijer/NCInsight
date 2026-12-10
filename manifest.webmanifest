@@ -1,6 +1,6 @@
 {
- "name": "NCInsight \u2013 Toon baan",
- "short_name": "NC Baan",
+ "name": "NCInsight",
+ "short_name": "NCInsight",
  "start_url": "./index.html",
  "scope": "./",
  "display": "standalone",
