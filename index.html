@@ -1,0 +1,2057 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NCInsight – Toon baan (web)</title>
+<meta name="claude:search" content="Web viewer voor CNC NC-programma's (Heidenhain, Siemens, Fanuc, Okuma en ISO/G-code). Je opent of plakt een bestand en ziet de gereedschapsbanen in 3D per tool, met de NC-code ernaast, ijlgang en voeding, hover-info, simulatie en kijkrichtingen. Donker thema, lijst met tools links. Lijkt op een CAM- of NC-verifier.">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "Segoe UI",system-ui,sans-serif;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100%}
+#bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:7px 10px;background:#1c1f29;border-bottom:1px solid #2b3040}
+#bar button,#vlakken button{background:#2d3a52;color:#e6e9f2;border:1px solid #3d4c6c;padding:4px 10px;border-radius:3px;cursor:pointer;font:inherit}
+#bar button:hover,#vlakken button:hover{background:#38486a}
+#bar label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+#bar .sp{flex:1}
+#bestand{color:#8fa0c4}
+#vlakken{display:flex;flex-wrap:wrap;gap:5px;padding:0 10px;align-items:center;min-height:0}
+#vlakken:not(:empty){padding:6px 10px;background:#191c25;border-bottom:1px solid #2b3040}
+#vlakken .lab{color:#8fa0c4}
+#vlakken button.on{background:#1f9d55;border-color:#2fbf6c}
+#main{flex:1;display:flex;min-height:0}
+#tools{width:290px;overflow:auto;background:#1a1d26;border-right:1px solid #2b3040}
+.tool{display:flex;align-items:center;gap:8px;padding:5px 9px;cursor:pointer;white-space:nowrap;font-size:12.5px}
+.tool.uit .tn{opacity:.45}.dot{cursor:pointer}
+.tool:hover{background:#252a38}.tool.sel{background:#243a66;font-weight:600}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.tn{overflow:hidden;text-overflow:ellipsis}
+#view{flex:1;position:relative;min-width:0;background:#10121a}
+#cv{position:absolute;inset:0;cursor:crosshair;touch-action:none}
+#info{position:absolute;top:8px;left:8px;max-width:min(430px,86%);display:none;background:rgba(24,27,37,.93);border:1px solid #3d4c6c;border-radius:4px;padding:6px 9px;font-size:12px;line-height:1.5;z-index:3}
+#info .kop{cursor:move;touch-action:none;user-select:none;display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:2px}
+#info button{background:none;border:0;color:#9aa7c7;font-size:15px;cursor:pointer;padding:0 2px}
+#info .chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:3px 0}
+#info .chip{background:#2d3a52;border:1px solid #3d4c6c;color:#e6e9f2;border-radius:3px;font-size:11.5px;padding:2px 7px;cursor:pointer}
+#info .chip.on{background:#1f9d55;border-color:#2fbf6c}
+#info .k{display:inline-block;min-width:122px;color:#8fa0c4}
+#info .v{font-family:Consolas,monospace}
+#info .ed{cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#info .code{font:12px Consolas,monospace;background:#12151d;padding:2px 6px;margin:2px 0;color:#ffe9a0;overflow-x:auto;white-space:pre}
+#bar button.on{background:#7a2b6d;border-color:#b24aa3}
+#mini{display:none;position:absolute;top:6px;right:6px;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 12px);z-index:4}
+#mini button{background:rgba(30,40,62,.88);color:#e6e9f2;border:1px solid #3d4c6c;border-radius:4px;padding:7px 10px;font:inherit;cursor:pointer}
+#mini button.on{background:#1f9d55;border-color:#2fbf6c}
+#app.full #mini{display:flex}
+#app.full #info{top:92px}
+#app.full #bar,#app.full #vlakken,#app.full #status{display:none!important}
+#app.full #tools,#app.full #codeWrap{display:none}
+#app.full.t-tools #tools{display:block;position:fixed;left:0;right:0;bottom:0;width:100%;height:42vh;height:42dvh;z-index:8;order:0;border-top:2px solid #3d4c6c}
+#app.full.t-code #codeWrap{display:flex;position:fixed;left:0;right:0;bottom:0;width:100%;height:var(--codeH,42dvh);z-index:8;order:0;border-top:2px solid #3d4c6c}
+#app.full.t-tools #view{bottom:42vh;bottom:42dvh;height:auto}
+#app.full.t-code #view{bottom:var(--codeH,42dvh);height:auto}
+#app.full #main{display:block}
+#app.full #view{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;z-index:5;order:0}
+#recentLijst{display:none;position:fixed;z-index:60;left:8px;top:48px;width:min(420px,calc(100% - 16px));max-height:60vh;overflow:auto;background:#1c1f29;border:1px solid #3d4c6c;border-radius:6px;box-shadow:0 6px 24px #000a}
+#recentLijst .ri{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid #2b3040;cursor:pointer}
+#recentLijst .ri:hover{background:#26304a}
+#recentLijst .ri b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+#recentLijst .ri small{color:#8fa0c4;white-space:nowrap}
+#recentLijst .ri button{padding:2px 7px}
+#recentLijst .rk{padding:8px 10px;color:#8fa0c4;font-size:12px}
+#toast{display:none;position:absolute;left:50%;bottom:14px;transform:translateX(-50%);max-width:88%;background:rgba(122,43,109,.95);color:#fff;padding:8px 14px;border-radius:6px;z-index:6;text-align:center;pointer-events:none}
+#info.klein{opacity:.82;font-size:11px;padding:3px 7px;max-width:min(300px,70%)}
+#info.klein>*:not(.kop):not(:nth-child(2)){display:none}
+#info .kop{touch-action:none}
+#leeg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:#7d88a6;pointer-events:none;padding:20px}
+#codeWrap{position:relative;width:var(--codeW,430px);display:flex;flex-direction:column;border-left:1px solid #2b3040;background:#171a22}
+#codeGrip{position:absolute;z-index:6;left:0;top:0;bottom:0;width:16px;margin-left:-8px;cursor:ew-resize;touch-action:none;display:flex;align-items:center;justify-content:center}
+#codeGrip i{width:5px;height:56px;border-radius:3px;background:#5a6d94;opacity:.8}
+#codeGrip:active i{background:#9fb4e6}
+#codeKop{padding:5px 9px;background:#1c1f29;color:#8fa0c4;border-bottom:1px solid #2b3040}
+#codeKop button,#editBar button{background:#2d3a52;color:#e6e9f2;border:1px solid #3d4c6c;padding:1px 7px;border-radius:3px;cursor:pointer;font:inherit;font-size:12px}
+#editBar.inl #editInp{display:none}
+#editBar.inl #editNr{flex:1}
+.rij.bwk .tx{outline:1px solid #ffe14d;background:#2a2410;color:#fff;white-space:pre;min-width:60%;padding:0 3px;-webkit-user-modify:read-write-plaintext-only}
+#bereikBar{display:none;flex-wrap:wrap;gap:5px;align-items:center;padding:5px 7px;background:#10243f;border-bottom:1px solid #2f5d9e;font-size:12px;color:#cfe0ff}
+#bereikBar #bereikTxt{flex:1 1 100%}
+#bereikBar button{background:#2d3a52;color:#e6e9f2;border:1px solid #3d4c6c;padding:4px 9px;border-radius:3px;cursor:pointer;font:inherit}
+.rij.ber{background:rgba(80,140,255,.32)}
+.rij .nr{-webkit-touch-callout:none;touch-action:none}
+#app.bwkMode #editBar{position:static;border-top:0}
+#editBar{display:none;gap:5px;align-items:center;padding:5px 7px;background:#2a2410;border-bottom:1px solid #6b5a1a}
+#editNr{color:#ffe14d;white-space:nowrap}
+#editInp{flex:1;min-width:0;background:#10121a;color:#fff;border:1px solid #6b5a1a;font:13px Consolas,monospace;padding:3px 6px}
+.rij{-webkit-user-select:none;user-select:none}
+#codeBody{flex:1;min-height:0;display:flex;position:relative}
+#code{flex:1;min-width:0;overflow:auto;position:relative;scrollbar-width:none}
+#code::-webkit-scrollbar{display:none}
+#scr{width:30px;flex:none;background:#12151d;border-left:1px solid #2b3040;position:relative;touch-action:none;cursor:pointer}
+#thumb{position:absolute;left:3px;right:3px;top:0;height:50px;background:#5a76ad;border-radius:5px;opacity:.85}
+#scr.act #thumb{background:#8fb0f0;opacity:1}
+#zoekBar{display:flex;gap:5px;align-items:center;padding:4px 7px;background:#1c1f29;border-bottom:1px solid #2b3040}
+#zoekBar input{flex:1;min-width:0;background:#0f1218;color:#e6e9f2;border:1px solid #3d4c6c;border-radius:3px;padding:4px 6px;font:13px Consolas,monospace}
+#zoekBar button{background:#2d3a52;color:#e6e9f2;border:1px solid #3d4c6c;padding:3px 9px;border-radius:3px;cursor:pointer;font-size:13px}
+#zoekTel{color:#8fa0c4;font-size:12px;white-space:nowrap}
+.rij.tref{background:rgba(255,225,77,.13)}
+.rij.zoek{background:rgba(255,225,77,.38)}
+#codeInner{position:relative;min-width:100%}
+.rij{position:absolute;left:0;right:0;height:18px;white-space:pre;font:12px/18px Consolas,"Cascadia Mono",monospace;cursor:pointer;display:flex}
+.rij:hover{background:#222735}
+.rij.sel{background:#5a4a00}
+.nr{width:52px;flex:none;text-align:right;padding-right:10px;color:#667;user-select:none}
+.bew .tx{color:#e8ecf6}.rij:not(.bew) .tx{color:#8a93aa}
+#status{padding:4px 10px;background:#1c1f29;border-top:1px solid #2b3040;color:#9aa7c7;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#plakbox{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:9}
+#plakbox>div{background:#1c1f29;border:1px solid #3d4c6c;padding:14px;width:min(760px,92vw);display:flex;flex-direction:column;gap:8px}
+#plaktekst{height:50vh;background:#10121a;color:#dde1ea;border:1px solid #2b3040;font:12px Consolas,monospace}
+#snel{width:80px}
+@media(max-width:820px){
+ html,body{overflow:auto;height:auto}
+ #app{height:auto;min-height:100%}
+ #main{flex-direction:column;flex:none}
+ #view{order:1;flex:none;height:58vh;min-height:320px}
+ #tools{order:2;width:100%;height:26vh;border-right:0;border-top:1px solid #2b3040}
+ #codeGrip{left:0;right:0;top:-10px;bottom:auto;width:auto;height:20px;margin:0;cursor:ns-resize}
+ #codeGrip i{width:56px;height:5px}
+ #codeWrap{order:3;width:100%;height:var(--codeH,38vh);border-left:0;border-top:1px solid #2b3040}
+ #bar .hint{display:none}
+ #editBar{position:fixed;left:0;right:0;bottom:0;z-index:20;border-top:1px solid #6b5a1a}
+ #bar{gap:5px 7px;padding:6px}
+ #bar button{padding:6px 9px}
+ #status{white-space:normal}
+}
+</style><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#171a22"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"></head>
+<body><div id="app">
+ <div id="bar">
+  <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
+  <input type="file" id="file" hidden>
+  <span id="bestand">geen bestand</span>
+  <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
+  <label><input type="checkbox" id="gaten" checked> Gaten</label>
+  <button data-stand="iso">3D</button><button data-stand="boven">Boven</button><button data-stand="voor">Voor</button><button data-stand="rechts">Rechts</button>
+  <button id="fit">Alles in beeld</button><button id="pivot">⌖ Draaipunt kiezen</button>
+  <button id="vol">⛶ Volledig beeld</button><button id="sim">▶ Simuleer</button><label>snelheid <input type="range" id="snel" min="1" max="12" value="5"></label>
+  <span class="sp"></span>
+  <span class="hint" style="color:#667">rechtermuis = draaien · klik baan = info · klik bolletje = tool aan/uit · linker slepen = schuiven · wiel = zoomen · ↑↓ = regel</span>
+ </div>
+ <div id="vlakken"></div>
+ <div id="main">
+  <div id="tools"></div>
+  <div id="view"><canvas id="cv"></canvas><div id="info"></div><div id="recentLijst"></div><div id="toast"></div>
+   <div id="mini"><button id="mX" title="Volledig beeld sluiten">✕</button><button data-m="tools">Tools</button><button data-m="code">Code</button><button data-m="ijl">Ijl</button><button data-m="gaten">Gaten</button><button data-m="3D">3D</button><button data-m="boven">Boven</button><button data-m="voor">Voor</button><button data-m="rechts">Rechts</button><button data-m="fit">⤢</button><button data-m="pivot">⌖</button><button data-m="pivotwis" style="display:none">⌖✕</button></div>
+   <div id="leeg"><div><div style="font-size:18px;margin-bottom:8px">NCInsight – Toon baan</div>Sleep een NC-bestand (Heidenhain, Siemens, Fanuc, Okuma of ISO) hierheen,<br>of kies “Bestand openen” / “Tekst plakken”.<br><small>Het bestand blijft in je browser; er wordt niets verstuurd.</small></div></div>
+  </div>
+  <div id="codeWrap"><div id="codeGrip" title="Sleep om groter/kleiner te maken"><i></i></div><div id="codeKop">NC-code <span style="color:#667">· lang drukken of dubbelklik = regel aanpassen · sleep over de nummers = meerdere regels</span>
+   <span style="float:right"><button id="herstel" style="display:none">↩ Origineel</button> <button id="kopieer">📋 Kopieer</button> <button id="bewaar">💾 Bewaar</button></span></div>
+  <div id="zoekBar"><input id="zoekInp" type="search" placeholder="Zoek in NC-code…" spellcheck="false" autocomplete="off" autocapitalize="characters"><span id="zoekTel"></span><button id="zoekUp" title="Vorige">▲</button><button id="zoekDn" title="Volgende">▼</button></div><div id="bereikBar"><span id="bereikTxt"></span><button id="bereikCopy">📋 Kopieer</button><button id="bereikCut">✂ Knip</button><button id="bereikPaste">📥 Plak eronder</button><button id="bereikDel">🗑 Wis</button><button id="bereikX">✕</button></div><div id="editBar"><span id="editNr"></span><input id="editInp" type="text" spellcheck="false" autocomplete="off" autocapitalize="characters"><button id="editOk">OK</button><button id="editIns" title="Lege regel eronder">＋</button><button id="editDel" title="Regel verwijderen">🗑</button><button id="editX">✕</button></div><div id="codeBody"><div id="code"><div id="codeInner"></div></div><div id="scr"><div id="thumb"></div></div></div></div>
+ </div>
+ <div id="status">Klaar.</div>
+</div>
+<div id="plakbox"><div><b>NC-tekst plakken</b><textarea id="plaktekst" spellcheck="false"></textarea>
+ <div style="display:flex;gap:8px;justify-content:flex-end"><button id="plakannuleer">Annuleren</button><button id="plakok" style="background:#1f9d55">Tonen</button></div></div></div>
+<script>'use strict';
+// Baanberekening (Heidenhain, Siemens, Fanuc, Okuma, ISO) - JavaScript-port van NCInsight ToolpathBuilder (vereenvoudigd).
+(function (root) {
+
+  const RAD = Math.PI / 180;
+  const I3 = () => [[1,0,0],[0,1,0],[0,0,1]];
+  function rot(as, g) {
+    const c = Math.cos(g * RAD), s = Math.sin(g * RAD);
+    if (as === 0) return [[1,0,0],[0,c,-s],[0,s,c]];
+    if (as === 1) return [[c,0,s],[0,1,0],[-s,0,c]];
+    return [[c,-s,0],[s,c,0],[0,0,1]];
+  }
+  function mul(a, b) {
+    const r = [[0,0,0],[0,0,0],[0,0,0]];
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++)
+      r[i][j] = a[i][0]*b[0][j] + a[i][1]*b[1][j] + a[i][2]*b[2][j];
+    return r;
+  }
+
+  function diameterUitTekst(tekst) {
+    if (!tekst) return 0;
+    const re = /(?<![A-Za-z0-9])D(\d+(?:[.,]\d+)?)(?![A-Za-z0-9])/g;
+    let m;
+    while ((m = re.exec(tekst))) {
+      const v = parseFloat(m[1].replace(',', '.'));
+      if (v >= 0.5 && v <= 400) return v;
+    }
+    const t = tekst.trim().replace(/^\s*T?\d+\s*[=:]?\s*/i, '');
+    const re2 = /(?<![A-Za-z0-9.,])(\d+(?:[.,]\d+)?)/g;
+    while ((m = re2.exec(t))) {
+      const v = parseFloat(m[1].replace(',', '.'));
+      if (v >= 0.5 && v <= 400) return v;
+    }
+    return 0;
+  }
+
+  // ---------- resultaat-opbouw ----------
+  function nieuwResultaat(dialect, nLines) {
+    return {
+      dialect, nLines,
+      tools: [],            // {nr, naam, regel, segStart, segEnd, secties:[]}
+      segs: [],             // vlak: x0,y0,z0,x1,y1,z1
+      meta: [],             // {line, tool, flags(1=rapid,2=boog), sec}
+      secties: [],          // {naam, tool, regel}
+      gaten: [],            // {x,y,z,line,tool}
+      onbekend: 0
+    };
+  }
+
+  class Bouwer {
+    constructor(res) {
+      this.res = res;
+      this.tool = null;
+      this.sec = null;
+      this.M = I3();
+      this.nul = [0,0,0];
+      this.last = null;       // laatste machinepunt van de tool
+      this.eersteInSec = true;
+      this.nulNaam = '';
+    }
+    nieuweTool(nr, naam, regel) {
+      const res = this.res;
+      if (this.tool) this.tool.segEnd = res.segs.length / 6;
+      const eerder = res.tools.filter(t => t.nr === nr).length;
+      this.tool = { nr, naam, regel, segStart: res.segs.length / 6, segEnd: -1, herhaling: eerder + 1,
+                    diameter: diameterUitTekst(naam) };
+      res.tools.push(this.tool);
+      this.last = null;
+      this.nieuweSectie('', regel);
+    }
+    nieuweSectie(naam, regel) {
+      if (!this.tool) return;
+      const s = { naam: naam || '', tool: this.res.tools.length - 1, regel, idx: this.res.secties.length, detail: this.sec ? this.sec.detail : '', M: I3(), nul: [0,0,0] };
+      this.res.secties.push(s);
+      this.sec = s;
+      this.eersteInSec = true;
+    }
+    machine(x, y, z) {
+      const m = this.M, n = this.nul;
+      return [m[0][0]*x + m[0][1]*y + m[0][2]*z + n[0],
+              m[1][0]*x + m[1][1]*y + m[1][2]*z + n[1],
+              m[2][0]*x + m[2][1]*y + m[2][2]*z + n[2]];
+    }
+    // punt in vlakcoördinaten; rapid/boog vlaggen
+    lijnNaar(x, y, z, rapid, boog, regel) {
+      if (!this.tool) this.nieuweTool(0, 'Geen tool', regel);
+      const p = this.machine(x, y, z);
+      this.sec.M = this.M; this.sec.nul = this.nul.slice();
+      if (this.last) {
+        const res = this.res;
+        let f = (rapid || this.eersteInSec) ? 1 : 0;
+        if (boog) f |= 2;
+        res.segs.push(this.last[0], this.last[1], this.last[2], p[0], p[1], p[2]);
+        res.meta.push({ line: regel, tool: res.tools.length - 1, flags: f, sec: this.sec.idx });
+      }
+      this.last = p;
+      this.eersteInSec = false;
+    }
+  }
+
+  // boog in stukjes (vlakcoördinaten); levert lijst punten na het beginpunt
+  function boogPunten(x0, y0, z0, x1, y1, z1, cx, cy, cw, volle) {
+    const a0 = Math.atan2(y0 - cy, x0 - cx);
+    const a1 = Math.atan2(y1 - cy, x1 - cx);
+    const r0 = Math.hypot(x0 - cx, y0 - cy), r1 = Math.hypot(x1 - cx, y1 - cy);
+    let sweep = a1 - a0;
+    if (cw) { while (sweep >= -1e-9) sweep -= 2*Math.PI; }
+    else    { while (sweep <= 1e-9) sweep += 2*Math.PI; }
+    if (!volle && Math.hypot(x1-x0, y1-y0) > 1e-6) {
+      // gewone boog: sweep binnen (0, 2PI)
+      if (cw) { sweep = a1 - a0; while (sweep > 0) sweep -= 2*Math.PI; while (sweep < -2*Math.PI) sweep += 2*Math.PI; }
+      else    { sweep = a1 - a0; while (sweep < 0) sweep += 2*Math.PI; while (sweep > 2*Math.PI) sweep -= 2*Math.PI; }
+    }
+    const n = Math.max(2, Math.ceil(Math.abs(sweep) / 0.1));
+    const pts = [];
+    for (let i = 1; i <= n; i++) {
+      const t = i / n, a = a0 + sweep * t, r = r0 + (r1 - r0) * t;
+      pts.push([cx + r*Math.cos(a), cy + r*Math.sin(a), z0 + (z1 - z0) * t]);
+    }
+    pts[pts.length - 1] = [x1, y1, z1];
+    return pts;
+  }
+
+  // middelpunt uit R (zoals BerekenMiddelpunt)
+  function middelpuntR(x0, y0, x1, y1, r, cw) {
+    const dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy), ar = Math.abs(r);
+    if (d < 1e-6 || ar < 1e-6) return null;
+    if (d / 2 - ar > 0.05) return null;
+    const h2 = ar*ar - d*d/4, h = h2 > 0 ? Math.sqrt(h2) : 0;
+    const ux = dx / d, uy = dy / d;
+    let teken = cw ? 1 : -1;
+    if (r < 0) teken = -teken;
+    return [(x0 + x1)/2 + teken*h*uy, (y0 + y1)/2 - teken*h*ux];
+  }
+
+  // ---------- Heidenhain ----------
+  const reTool = /^\s*(?:\d+\s+)?TOOL\s+CALL\s+(\d+)/i;
+  const reStarTool = /^\s*(?:\d+\s+)?\*\s*-?\s*TOOL\s+(\d+)\s*-\s*(.*)$/i;
+  const reStar = /^\s*(?:\d+\s+)?\*/;
+  const reKw = /^\s*([A-Za-z]+)/;
+  const reAxis = /(?<![A-Z])(I?)([XYZ])\s*([-+]?(?:\d+\.?\d*|\.\d+))/gi;
+  const reQAxis = /(?<![A-Z])I?[XYZ]\s*[-+]?\s*Q\s*\d/i;
+  const reR = /(?<![A-Z])R\s*([-+]?(?:\d+\.?\d*|\.\d+))/i;
+  const reDR = /(?<![A-Z])DR\s*([-+])/i;
+  const rePol = /(?<![A-Z])(I?)(PA|PR)\s*([-+]?(?:\d+\.?\d*|\.\d+))/gi;
+  const reFmax = /(?<![A-Z])F\s*MAX/i;
+  const reM9x = /(?<![A-Z])M9[12](?!\d)/i;
+  const reM99 = /(?<![A-Z\d])M99(?!\d)/i;
+  const reCyclCall = /^\s*(?:\d+\s+)?CYCL\s+CALL\b(?!\s+(?:PAT|POS)\b)/i;
+  const reCyclDef = /^\s*(?:\d+\s+)?CYCL\s+DEF\s+(\d+(?:\.\d+)?)\s*(.*)$/i;
+  const reNul = /^7\.([123])\s*(I?)([XYZ])\s*([-+]?(?:\d+\.?\d*|\.\d+))/i;
+  const reHoek = /(?<![A-Z])([A-Z]{2,6})\s*([-+]?(?:\d+\.?\d*|\.\d+))/gi;
+  const reBlock = /^\s*\d+\s+/;
+
+  function leesPlane(tekst) {
+    const t = tekst.toUpperCase();
+    if (t.includes('RESET')) return I3();
+    if (/[A-Z]{3,6}\s*[-+]?\s*Q\d/.test(t) && t.includes('Q')) return null;
+    const w = {};
+    let m;
+    reHoek.lastIndex = 0;
+    while ((m = reHoek.exec(t))) w[m[1]] = parseFloat(m[2]);
+    const g = n => w[n] || 0;
+    if (t.includes('SPATIAL')) return mul(rot(2, g('SPC')), mul(rot(1, g('SPB')), rot(0, g('SPA'))));
+    if (t.includes('EULER')) return mul(rot(2, g('EULPR')), mul(rot(0, g('EULNU')), rot(2, g('EULROT'))));
+    return null;
+  }
+
+  const reQ = /^\s*(?:\d+\s+)?Q(\d+)\s*=\s*([-+]?)\s*(\d+\.?\d*|\.\d+)/i;
+  const nietCyc = ['7', '9', '10', '19', '247', '370', '32', '14'];
+  // gat op de huidige positie: bovenkant uit Q203 (coördinaat oppervlak), diepte uit Q201 (t.o.v. de bovenkant)
+  function maakGat(B, res, cur, cyc, regel) {
+    let top = cur[2], bodem = null;
+    if (cyc && cyc.q[203] !== undefined) {
+      top = cyc.q[203];
+      if (cyc.q[201] !== undefined) bodem = top + cyc.q[201];
+    }
+    const pt = B.machine(cur[0], cur[1], top);
+    const g = { x: pt[0], y: pt[1], z: pt[2], px: cur[0], py: cur[1], pz: top, line: regel,
+                tool: res.tools.length - 1, sec: B.sec.idx, cyc: cyc ? cyc.nr : null, naam: cyc ? cyc.naam : '',
+                q203: cyc ? cyc.q[203] : undefined, q201: cyc ? cyc.q[201] : undefined, bz: bodem };
+    if (bodem !== null) { const b = B.machine(cur[0], cur[1], bodem); g.bx = b[0]; g.by = b[1]; g.bzm = b[2]; }
+    res.gaten.push(g);
+  }
+
+  function bouwHeidenhain(regels) {
+    const res = nieuwResultaat('Heidenhain', regels.length);
+    const B = new Bouwer(res);
+    let cur = [0,0,0], hasX = false, hasY = false, hasZ = false;
+    let cc = [0,0], hasCC = false, cw = false;
+    let sterNaam = {};
+    let sterLaatst = null;
+    let curCyc = null;
+
+    const resetCur = () => { hasX = hasY = hasZ = false; hasCC = false; cur = [0,0,0]; };
+
+    for (let i = 0; i < regels.length; i++) {
+      const ruw = regels[i];
+      const regel = i + 1;
+
+      if (reStar.test(ruw)) {
+        const sm = reStarTool.exec(ruw);
+        if (sm) sterLaatst = { nr: parseInt(sm[1], 10), naam: sm[2].trim().replace(/\s+/g, ' ') };
+        continue;
+      }
+      let schoon = ruw.replace(/;.*$/, '').replace(reBlock, '');
+      const comment = (ruw.match(/;(.*)$/) || [,''])[1].trim();
+      if (!schoon.trim()) continue;
+
+      const tm = reTool.exec(schoon);
+      if (tm) {
+        const nr = parseInt(tm[1], 10);
+        let naam = '';
+        if (sterLaatst && sterLaatst.nr === nr) naam = sterLaatst.naam;
+        else if (sterNaam[nr]) naam = sterNaam[nr];
+        if (naam) sterNaam[nr] = naam;
+        B.nieuweTool(nr, naam, regel);
+        resetCur();
+        continue;
+      }
+
+      const qm = reQ.exec(schoon);
+      if (qm) {
+        if (curCyc) curCyc.q[parseInt(qm[1], 10)] = parseFloat((qm[2] === '-' ? '-' : '') + qm[3]);
+        continue;
+      }
+      const km = reKw.exec(schoon);
+      if (!km) continue;
+      const kw = km[1].toUpperCase();
+
+      if (kw === 'PLANE') {
+        const mat = leesPlane(schoon);
+        if (B.tool) B.nieuweSectie(comment || schoon.trim().slice(5, 60), regel);
+        if (mat) B.M = mat;
+        if (B.sec) B.sec.detail = schoon.trim().replace(/\s+/g, ' ').slice(0, 90);
+        resetCur();
+        continue;
+      }
+
+      if (kw === 'CYCL') {
+        const cm = reCyclDef.exec(schoon);
+        if (cm) {
+          const nummer = cm[1];
+          const hele = nummer.split('.')[0];
+          if (!nietCyc.includes(hele) && nummer.indexOf('.') < 0 && /^\d{3}$/.test(hele)) curCyc = { nr: parseInt(hele, 10), naam: cm[2].replace(/\s*~\s*$/, '').trim(), q: {} };
+          if (nummer === '7.0' || nummer === '19.0') {
+            if (B.tool) B.nieuweSectie(B.sec ? B.sec.naam : '', regel);
+            if (nummer === '7.0') B.nul = [0,0,0];
+            resetCur();
+          }
+          const nm = reNul.exec(nummer + ' ' + cm[2].trim());
+          if (nm) {
+            const v = parseFloat(nm[4]);
+            const as = 'XYZ'.indexOf(nm[3].toUpperCase());
+            B.nul[as] = nm[2] ? B.nul[as] + v : v;
+          }
+        }
+        if (reCyclCall.test(schoon) && hasX && hasY && B.tool) {
+          const p = B.machine(cur[0], cur[1], cur[2]);
+          maakGat(B, res, cur, curCyc, regel);
+        }
+        continue;
+      }
+
+      if (!['L','APPR','DEP','CC','LP','CP','C','CR','CT'].includes(kw)) continue;
+      if (reM9x.test(schoon)) continue;
+      if (reQAxis.test(schoon)) { res.onbekend++; continue; }
+
+      let hx = false, hy = false, hz = false, ix = false, iy = false, iz = false, nx = 0, ny = 0, nz = 0, m;
+      reAxis.lastIndex = 0;
+      while ((m = reAxis.exec(schoon))) {
+        const inc = m[1].length > 0, v = parseFloat(m[3]);
+        const a = m[2].toUpperCase();
+        if (a === 'X') { hx = true; ix = inc; nx = v; }
+        else if (a === 'Y') { hy = true; iy = inc; ny = v; }
+        else { hz = true; iz = inc; nz = v; }
+      }
+      const dr = reDR.exec(schoon);
+      if (dr) cw = dr[1] === '-';
+
+      if (kw === 'CC') {
+        let cx = cc[0], cy = cc[1], ok = true;
+        if (!hx && !hy) { cx = cur[0]; cy = cur[1]; ok = hasX && hasY; }
+        else {
+          if (hx) { cx = ix ? cur[0] + nx : nx; if (ix) ok = ok && hasX; } else if (!hasCC) ok = false;
+          if (hy) { cy = iy ? cur[1] + ny : ny; if (iy) ok = ok && hasY; } else if (!hasCC) ok = false;
+        }
+        if (ok) { cc = [cx, cy]; hasCC = true; }
+        continue;
+      }
+
+      const rapid = reFmax.test(schoon);
+
+      if (kw === 'LP' || kw === 'CP') {
+        if (!(hasCC && hasX && hasY)) { res.onbekend++; continue; }
+        let hPA = false, hIPA = false, hPR = false, hIPR = false, PA = 0, IPA = 0, PR = 0, IPR = 0;
+        rePol.lastIndex = 0;
+        while ((m = rePol.exec(schoon))) {
+          const inc = m[1].length > 0, v = parseFloat(m[3]);
+          if (m[2].toUpperCase() === 'PA') { if (inc) { hIPA = true; IPA = v; } else { hPA = true; PA = v; } }
+          else { if (inc) { hIPR = true; IPR = v; } else { hPR = true; PR = v; } }
+        }
+        if (!(hPA || hIPA || hPR || hIPR)) continue;
+        const sdx = cur[0] - cc[0], sdy = cur[1] - cc[1];
+        const sR = Math.hypot(sdx, sdy), sA = Math.atan2(sdy, sdx) / RAD;
+        const eR = hPR ? PR : (hIPR ? sR + IPR : sR);
+        const eA = hPA ? PA : (hIPA ? sA + IPA : sA);
+        if (kw === 'CP' && hIPA && !dr) cw = IPA < 0;
+        let ez = cur[2];
+        if (hz) ez = iz ? cur[2] + nz : nz;
+        const ex = cc[0] + eR * Math.cos(eA * RAD), ey = cc[1] + eR * Math.sin(eA * RAD);
+        if (kw === 'LP') {
+          B.lijnNaar(ex, ey, ez, rapid, false, regel);
+        } else {
+          let sweep;
+          if (hIPA) sweep = Math.abs(IPA) * RAD * (cw ? -1 : 1);
+          else { sweep = (eA - sA) * RAD; if (cw) { while (sweep > -1e-9) sweep -= 2*Math.PI; } else { while (sweep < 1e-9) sweep += 2*Math.PI; } }
+          const n = Math.max(2, Math.ceil(Math.abs(sweep) / 0.1));
+          for (let k = 1; k <= n; k++) {
+            const t = k / n, a = sA * RAD + sweep * t, r = sR + (eR - sR) * t;
+            B.lijnNaar(cc[0] + r*Math.cos(a), cc[1] + r*Math.sin(a), cur[2] + (ez - cur[2]) * t, false, true, regel);
+          }
+        }
+        cur = [ex, ey, ez]; hasX = hasY = true; if (hz) hasZ = true;
+        continue;
+      }
+
+      if (!(hx || hy || hz)) continue;
+      const vorigX = cur[0], vorigY = cur[1], hadVorige = hasX && hasY;
+      if (hx) { cur[0] = ix ? cur[0] + nx : nx; hasX = true; }
+      if (hy) { cur[1] = iy ? cur[1] + ny : ny; hasY = true; }
+      if (hz) { cur[2] = iz ? cur[2] + nz : nz; hasZ = true; }
+
+      const isArcKw = (kw === 'C' || kw === 'CR' || kw === 'CT');
+      if ((hx || hy) && hasX && hasY) {
+        let boogGedaan = false;
+        if (isArcKw && !rapid && hadVorige) {
+          let centrum = null, volle = false;
+          if (kw === 'CR') {
+            const rm = reR.exec(schoon.replace(/(?<![A-Z])RL|RR|R0/gi, ''));
+            if (rm) centrum = middelpuntR(vorigX, vorigY, cur[0], cur[1], parseFloat(rm[1]), cw);
+          } else if (kw === 'C' && hasCC) {
+            centrum = cc; volle = Math.hypot(cur[0]-vorigX, cur[1]-vorigY) < 1e-6;
+          }
+          if (centrum) {
+            const z0 = B.last ? (hasZ ? cur[2] : 0) : 0;
+            const startZ = (typeof B._z === 'number') ? B._z : cur[2];
+            const pts = boogPunten(vorigX, vorigY, startZ, cur[0], cur[1], cur[2], centrum[0], centrum[1], cw, volle);
+            for (const p of pts) B.lijnNaar(p[0], p[1], p[2], false, true, regel);
+            boogGedaan = true;
+          }
+        }
+        if (!boogGedaan) B.lijnNaar(cur[0], cur[1], cur[2], rapid, false, regel);
+        if (reM99.test(schoon) && B.tool) {
+          const p = B.machine(cur[0], cur[1], cur[2]);
+          maakGat(B, res, cur, curCyc, regel);
+        }
+      } else if (kw === 'L' && hz && hasX && hasY) {
+        B.lijnNaar(cur[0], cur[1], cur[2], rapid, false, regel);
+      }
+      B._z = cur[2];
+    }
+    sluit(res, B);
+    return res;
+  }
+
+  function sluit(res, B) {
+    if (B.tool) B.tool.segEnd = res.segs.length / 6;
+    res.segs = Float32Array.from(res.segs);
+    // regel -> eerste en laatste segment
+    const eerste = new Map(), laatste = new Map();
+    for (let i = 0; i < res.meta.length; i++) {
+      const l = res.meta[i].line;
+      if (!eerste.has(l)) eerste.set(l, i);
+      laatste.set(l, i);
+    }
+    res.eerste = eerste; res.laatste = laatste;
+  }
+
+  // ---------- ISO / Siemens / Fanuc / Okuma ----------
+  const NUM = '[-+]?(?:\\d+\\.?\\d*|\\.\\d+)';
+  function mv(m, v) { return [m[0][0]*v[0]+m[0][1]*v[1]+m[0][2]*v[2], m[1][0]*v[0]+m[1][1]*v[1]+m[1][2]*v[2], m[2][0]*v[0]+m[2][1]*v[1]+m[2][2]*v[2]]; }
+  function fmt(v) { return String(Math.round(v * 1000) / 1000); }
+
+  // kleine rekenmachine voor macro's: getallen, + - * /, haakjes
+  function rekenUit(s) {
+    let p = 0; s = s.replace(/\s+/g, '');
+    const atoom = () => {
+      if (s[p] === '(') { p++; const v = som(); if (s[p] === ')') p++; return v; }
+      if (s[p] === '-') { p++; return -atoom(); }
+      if (s[p] === '+') { p++; return atoom(); }
+      const m = /^(\d+\.?\d*|\.\d+)/.exec(s.slice(p)); if (!m) return NaN; p += m[0].length; return parseFloat(m[0]);
+    };
+    const prod = () => { let v = atoom(); while (s[p] === '*' || s[p] === '/') { const o = s[p++]; const w = atoom(); v = o === '*' ? v * w : v / w; } return v; };
+    const som = () => { let v = prod(); while (s[p] === '+' || s[p] === '-') { const o = s[p++]; const w = prod(); v = o === '+' ? v + w : v - w; } return v; };
+    const r = som(); return p === s.length ? r : NaN;
+  }
+
+  function bepaalIsoDialect(regels) {
+    const sc = { Siemens: 0, Fanuc: 0, Okuma: 0 };
+    const tests = [
+      ['Siemens', /CYCLE\d{2,3}\s*\(/i], ['Siemens', /\bMCALL\b/i], ['Siemens', /\bT\s*=\s*"/i], ['Siemens', /(^|\s)(A?TRANS|AROT)\b/i],
+      ['Siemens', /(^|\s)ROT\s+[XYZ]/i], ['Siemens', /\b(STOPRE|TRAFOOF|TRAORI|FFWON|SOFT|CFTCP|MSG\s*\()/i], ['Siemens', /\b[XYZ]\s*=\s*(IC|AC)\s*\(/i], ['Siemens', /\bCR\s*=/i],
+      ['Okuma', /\bG15\s*H\s*\d/i], ['Okuma', /\b(VTOFS|VZOF[XYZ]?|VSOFS|VDIN|VDOUT)\b/i], ['Okuma', /\bVC\d+\s*=/i], ['Okuma', /\bCALL\s+O/i], ['Okuma', /\bG56\s*H/i],
+      ['Fanuc', /\bG43\s*H/i], ['Fanuc', /\bG54\.1\s*P/i], ['Fanuc', /^\s*#\d+\s*=/], ['Fanuc', /^\s*O\d{4}/], ['Fanuc', /\bM98\s*P/i], ['Fanuc', /\bG10\s*L/i], ['Fanuc', /\bG68\.2\b/i], ['Fanuc', /\bG(91\s*G28|28\s*G91)/i]
+    ];
+    for (const r of regels) {
+      if (!r.trim()) continue;
+      for (const [d, re] of tests) if (re.test(r)) sc[d]++;
+    }
+    let best = 'ISO', b = 0;
+    for (const d of ['Siemens', 'Okuma', 'Fanuc']) if (sc[d] > b) { b = sc[d]; best = d; }
+    return best;
+  }
+
+  function bouwIso(regels, dialect) {
+    const res = nieuwResultaat(dialect || 'ISO', regels.length);
+    const B = new Bouwer(res);
+    const siemens = dialect === 'Siemens';
+    let cur = [0,0,0], abs = true, vlak = 17, modal = 0;
+    let pendingTool = null, laatsteCommentaar = '', naamOpen = false, msgNieuw = false;
+    const siemensNamen = new Map();
+    const wisselCodes = siemens ? [6, 66, 67, 76, 167, 176] : [6];
+    const zonderM6 = siemens && !regels.some(r => /(^|[^A-Z0-9])M0?(6|66|67|76|167|176)(?![0-9])/i.test(r.replace(/;.*$/, '')));
+    const reWoord = new RegExp('([A-Z])\\s*(' + NUM + ')', 'g');
+    const vars = new Map();
+    // frames / vlak
+    let frameZ = 0; let planeM = I3(), planeNul = [0,0,0], planeNaam = '', frameM = I3(), frameNaam = '', trans = [0,0,0], shift = [0,0,0];
+    let g68M = I3(), g68c = [0,0,0], g68Naam = '';
+    let vertKop = false;   // Siemens: wissel met M6 = verticale kop, werkt altijd van boven (CYCLE800-vlak telt dan niet mee)
+    // draaikop: ROTH(hoek) = C (om Z), ROTU(hoek) = B (kanteling); horizontale kop (M66) staat standaard op B90
+    let kopAan = false, kopC = 0, kopB = null, kopNul = [0,0,0], horizKop = false, kopNaam = '';
+    function berekenFrame() {
+      let pM = planeM, pN = planeNul;
+      if (vertKop) { pM = I3(); pN = [0,0,0]; }
+      else if (kopAan) {
+        const bb = kopB !== null ? kopB : (horizKop ? 90 : 0);
+        pM = mul(rot(2, kopC), rot(1, bb)); pN = kopNul; kopNaam = 'Kop ROTH ' + fmt(kopC) + ' / ROTU ' + fmt(bb);
+      }
+      // zoals NCInsight: bij een gekantelde haakse kop (ROT/AROT) heeft de Z-draaiing van AROT geen effect
+      let fM = frameM;
+      if (kopAan && !vertKop && Math.abs(frameZ) > 0.001 && Math.abs(mul(pM, frameM)[2][2]) < 0.9999) fM = mul(frameM, rot(2, -frameZ));
+      const Mt = mul(pM, mul(fM, g68M));
+      const inner = mv(fM, mv(g68M, [shift[0]-g68c[0], shift[1]-g68c[1], shift[2]-g68c[2]]).map((v, k) => v + g68c[k]));
+      const b = mv(pM, [trans[0]+inner[0], trans[1]+inner[1], trans[2]+inner[2]]);
+      B.M = Mt; B.nul = [pN[0]+b[0], pN[1]+b[1], pN[2]+b[2]];
+    }
+    function zetFrame(label, regel) {
+      berekenFrame();
+      if (B.tool) {
+        const naam = [vertKop ? '' : (kopAan ? kopNaam : planeNaam), frameNaam, g68Naam].filter(Boolean).join(' · ');
+        B.nieuweSectie(naam || (vertKop ? '' : (label || '')), B.tool.regel);
+        B.sec.detail = label || '';
+      }
+    }
+    // gat + beweging bij een boorcyclus; bovenkant en bodem in vlakcoördinaten
+    function doeCyclus(x, y, zStart, rVlak, top, bodem, naam, regel, retourBegin, zRetour) {
+      if (!B.tool) B.nieuweTool(0, 'Geen tool', regel);
+      B.lijnNaar(x, y, zStart, true, false, regel);
+      B.lijnNaar(x, y, rVlak, true, false, regel);
+      B.lijnNaar(x, y, bodem, false, false, regel);
+      B.lijnNaar(x, y, zRetour, true, false, regel);
+      const pt = B.machine(x, y, top), bt = B.machine(x, y, bodem);
+      res.gaten.push({ x: pt[0], y: pt[1], z: pt[2], px: x, py: y, pz: top, line: regel, tool: res.tools.length - 1, sec: B.sec.idx,
+                       cyc: null, naam, cycTekst: naam, boven: top, bz: bodem, bx: bt[0], by: bt[1], bzm: bt[2] });
+    }
+    let cyc = null;          // Fanuc/Okuma: {g, R, Z}
+    let g98 = true;
+    let mcall = null;        // Siemens: {rtp, rfp, sdis, dp, dpr, naam}
+
+    function siemensWaarden(args) {
+      const d = args.split(',').map(t => { const v = parseFloat(t); return isNaN(v) ? null : v; });
+      return d;
+    }
+    function siemensGat(c, x, y, regel) {
+      const [rtp, rfp, sdis, dp, dpr] = c.d;
+      const top = rfp !== null && rfp !== undefined ? rfp : (rtp || 0);
+      let bodem = null;
+      if (dp !== null && dp !== undefined) bodem = dp;
+      else if (dpr !== null && dpr !== undefined) bodem = top - Math.abs(dpr);
+      if (bodem === null) return;
+      const rt = rtp !== null && rtp !== undefined ? rtp : top + (sdis || 2);
+      doeCyclus(x, y, Math.max(rt, top), top + (sdis || 0), top, bodem, c.naam, regel, true, rt);
+    }
+
+    for (let i = 0; i < regels.length; i++) {
+      const regel = i + 1;
+      const ruw = regels[i];
+      let cmTekst = '';
+      let cm = siemens ? /;(.*)$/.exec(ruw) : (/\(([^)]*)\)/.exec(ruw) || /;(.*)$/.exec(ruw));
+      if (cm && cm[1].trim() && !siemens) { laatsteCommentaar = cm[1].trim(); cmTekst = laatsteCommentaar; }   // Siemens: toolnaam alleen uit MSG("...")
+      let schoon = (siemens ? ruw : ruw.replace(/\([^)]*\)/g, ' ')).replace(/;.*$/, '');
+      const tekstStr = [];
+      schoon = schoon.replace(/"([^"]*)"/g, (m0, t) => { tekstStr.push(t); return '""'; }).toUpperCase();
+      // blokken overslaan, regelnummers en programmanummers
+      schoon = schoon.replace(/^\s*\/\d?\s*/, '').replace(/^\s*N\d+\s*/, '');
+      if (siemens && /\bMSG\s*\(/.test(schoon) && tekstStr.length && tekstStr[0].trim()) {
+        laatsteCommentaar = tekstStr[0].trim(); cmTekst = laatsteCommentaar; msgNieuw = true;
+        if (pendingTool) cmTekst = '';
+      }
+      if (cmTekst && naamOpen && B.tool && !B.tool.naam) { B.tool.naam = cmTekst.replace(/^\s*T\d+\s*[-:=]?\s*/i, ''); B.tool.diameter = diameterUitTekst(cmTekst); naamOpen = false; }
+      if (!schoon.trim() || /^\s*%/.test(schoon)) continue;
+      if (/^\s*O\d+\s*$/.test(schoon) || /^\s*:\d+\s*$/.test(schoon)) continue;
+      // Okuma VCn -> #n
+      schoon = schoon.replace(/\bVC(\d+)\b/g, '#$1');
+      // macrovariabelen
+      let toek = /^\s*#(\d+)\s*=\s*(.+?)\s*$/.exec(schoon);
+      if (toek) {
+        const ex = toek[2].replace(/#(\d+)/g, (m0, n) => vars.has(+n) ? '(' + vars.get(+n) + ')' : 'NaN').replace(/\[/g, '(').replace(/\]/g, ')');
+        const v = rekenUit(ex); if (!isNaN(v)) vars.set(+toek[1], v); continue;
+      }
+      if (/\b(IF|WHILE|GOTO|DO\d|END\d|THEN|ELSE|ENDIF|ENDWHILE|GOTOF|GOTOB|REPEAT|UNTIL|ENDLOOP|LOOP)\b/.test(schoon) || /^\s*[A-Z_][A-Z0-9_]*:/.test(schoon)) { res.onbekend++; if (!/^\s*[A-Z_][A-Z0-9_]*:\s*$/.test(schoon)) continue; else continue; }
+      const heeftToffl = siemens && /\bTOFFL\b/.test(schoon);
+      if (!siemens && (schoon.includes('#') || schoon.includes('['))) {
+        for (let k = 0; k < 4 && /\[[^\[\]]*\]/.test(schoon); k++) schoon = schoon.replace(/\[([^\[\]]*)\]/g, (m0, e) => { const v = rekenUit(e.replace(/#(\d+)/g, (m1, n) => vars.has(+n) ? '(' + vars.get(+n) + ')' : 'NaN')); return isNaN(v) ? 'NaN' : fmt(v); });
+        schoon = schoon.replace(/#(\d+)/g, (m0, n) => vars.has(+n) ? fmt(vars.get(+n)) : 'NaN');
+      }
+
+      // ---- Siemens: speciale opdrachten ----
+      let incr = {}, absA = {}, centrumAbs = {};
+      if (siemens) {
+        // CYCLE800
+        let m800 = /CYCLE800\s*\(([^)]*)\)/.exec(schoon);
+        if (m800 || /CYCLE800\s*\(\s*\)/.test(schoon)) {
+          const delen = m800 ? m800[1].split(',').map(t => t.trim()) : [];
+          const gt = k => { const v = parseFloat(delen[k]); return isNaN(v) ? 0 : v; };
+          if (!m800 || delen.every(t => t === '' || t === '""') || delen.length < 8) { planeM = I3(); planeNul = [0,0,0]; planeNaam = ''; }
+          else {
+            const mode = Math.round(gt(3)); let hoek, kantel, omX = false;
+            if (mode === 45 || mode === 192) { hoek = gt(8); kantel = gt(9); } else { hoek = gt(7); kantel = gt(8); omX = mode === 39; }
+            planeM = mul(rot(2, hoek), rot(omX ? 0 : 1, kantel));
+            planeNul = [gt(4), gt(5), gt(6)];
+            planeNaam = 'CYCLE800 C' + fmt(hoek) + ' B' + fmt(kantel); kopAan = false;
+            if (hoek === 0 && kantel === 0) planeNaam = '';
+          }
+          zetFrame(planeNaam || 'CYCLE800 terug naar basis', regel); continue;
+        }
+        // TOFFL = lengtecorrectie van een tool in een haakse kop (in de spil): dan geen verticale kop
+        if (heeftToffl) {
+          if (pendingTool) pendingTool.haak = true;
+          else if (B.tool && vertKop) { vertKop = false; B.tool.haakseKop = true; zetFrame('TOFFL: haakse kop', regel); }
+        }
+        // ROTH(hoek[,x,y,z]) = C-as van de kop, ROTU(hoek) = B-as
+        const mhu = /^\s*ROT([HU])\s*\(\s*(NaN|[-+]?\d*\.?\d+)\s*(?:,\s*([-+]?\d*\.?\d+)\s*,\s*([-+]?\d*\.?\d+)\s*,\s*([-+]?\d*\.?\d+)\s*)?\)/.exec(schoon);
+        if (mhu) {
+          const wv = parseFloat(mhu[2]);
+          if (!isNaN(wv)) {
+            if (mhu[1] === 'H') kopC = wv; else kopB = wv;
+            kopAan = true;
+            kopNul = mhu[3] !== undefined ? [-parseFloat(mhu[3]), -parseFloat(mhu[4]), -parseFloat(mhu[5])] : [0,0,0];
+            zetFrame('ROT' + mhu[1] + '(' + fmt(wv) + ')', regel);
+          }
+          continue;
+        }
+        // ROT / AROT / TRANS / ATRANS
+        const mr = /^\s*(A?)ROT(?![A-Z0-9_])\s*(.*)$/.exec(schoon);
+        if (mr) {
+          const as = [...mr[2].matchAll(new RegExp('([XYZ])\\s*=?\\s*(' + NUM + ')', 'g'))];
+          if (!as.length) { if (!mr[1]) { frameM = I3(); frameNaam = ''; frameZ = 0; } }
+          else {
+            let hx = 0, hy = 0, hz = 0; const t = [];
+            for (const a of as) { const w = parseFloat(a[2]); if (a[1] === 'X') hx = w; else if (a[1] === 'Y') hy = w; else hz = w; t.push((mr[1] ? 'AROT ' : 'ROT ') + a[1] + fmt(w)); }
+            const rm = mul(rot(0, hx), mul(rot(1, hy), rot(2, hz)));
+            frameM = mr[1] ? mul(frameM, rm) : rm; frameZ = mr[1] ? frameZ + hz : hz;
+            frameNaam = mr[1] && frameNaam ? frameNaam + ' ' + t.join(' ') : t.join(' ');
+          }
+          zetFrame(frameNaam, regel); continue;
+        }
+        const mt = /^\s*(A?)TRANS(?![A-Z0-9_])\s*(.*)$/.exec(schoon);
+        if (mt) {
+          const as = [...mt[2].matchAll(new RegExp('([XYZ])\\s*=?\\s*(' + NUM + ')', 'g'))];
+          if (!as.length && !mt[1]) trans = [0,0,0];
+          else { if (!mt[1]) trans = [0,0,0]; for (const a of as) trans['XYZ'.indexOf(a[1])] += parseFloat(a[2]); }
+          zetFrame('TRANS', regel); continue;
+        }
+        // boorcycli
+        const mc = /^\s*(MCALL\s+)?CYCLE(8[1-9]|840)\s*\(([^)]*)\)/.exec(schoon);
+        if (mc) {
+          const c = { naam: 'CYCLE' + mc[2], d: siemensWaarden(mc[3]) };
+          if (mc[1]) mcall = c; else if (B.tool || true) siemensGat(c, cur[0], cur[1], regel);
+          continue;
+        }
+        if (/^\s*MCALL\s*$/.test(schoon)) { mcall = null; continue; }
+        // X=IC(..) X=AC(..)
+        schoon = schoon.replace(/\b([XYZ])\s*=?\s*(IC|AC)\s*\(\s*(NaN|[-+]?\d*\.?\d+)\s*\)/g, (m0, a, k, w) => { (k === 'IC' ? incr : absA)[a] = parseFloat(w); return ' '; });
+        schoon = schoon.replace(/\b([IJK])\s*=?\s*AC\s*\(\s*([-+]?\d*\.?\d+)\s*\)/g, (m0, a, w) => { centrumAbs[a] = parseFloat(w); return ' '; });
+        schoon = schoon.replace(/\bCR\s*=\s*/g, 'R').replace(/\b([XYZIJKRFSD])\s*=\s*/g, '$1');
+        schoon = schoon.replace(/\b[A-Z_][A-Z0-9_]{2,}\s*\([^)]*\)/g, ' ');
+        // gereedschapsnaam T="naam"
+        const mtn = /(?:^|\s)T\s*=\s*""/.exec(schoon);
+        if (mtn && tekstStr.length) {
+          const nm = tekstStr[0]; if (!siemensNamen.has(nm)) siemensNamen.set(nm, siemensNamen.size + 1);
+          pendingTool = { nr: siemensNamen.get(nm), naam: nm }; schoon = schoon.replace(/T\s*=\s*""/, ' ');
+        }
+      }
+
+      const w = []; let m;
+      reWoord.lastIndex = 0;
+      while ((m = reWoord.exec(schoon))) w.push([m[1], parseFloat(m[2])]);
+      let hasM6 = false, tNr = null, g = [], ax = {}, I = null, J = null, K = null, R = null, Zw = null, Pw = null, Qw = null, Fw = null;
+      const mm = []; let posM6 = -1, posT = -1, wisselM = -1;
+      for (let wi = 0; wi < w.length; wi++) {
+        const [l, v] = w[wi];
+        if (l === 'G') g.push(v);
+        else if (l === 'M') { mm.push(v); if (wisselCodes.includes(v)) { hasM6 = true; posM6 = wi; wisselM = v; } }
+        else if (l === 'T') { tNr = v; posT = wi; }
+        else if (l === 'X' || l === 'Y' || l === 'Z') ax[l] = v;
+        else if (l === 'I') I = v; else if (l === 'J') J = v; else if (l === 'K') K = v; else if (l === 'R') R = v;
+        else if (l === 'P') Pw = v; else if (l === 'Q') Qw = v;
+      }
+      for (const k of 'XYZ') if (k in ax && isNaN(ax[k])) delete ax[k];
+      if (zonderM6 && tNr !== null && !hasM6) { hasM6 = true; posM6 = posT + 1; }
+      const tNa = tNr !== null && hasM6 && posM6 < posT && pendingTool;   // "M6 T2": T2 is voor de volgende wissel
+      if (tNr !== null && !tNa) pendingTool = { nr: tNr, naam: siemens ? (msgNieuw ? laatsteCommentaar : ((pendingTool && pendingTool.nr === tNr) ? pendingTool.naam : '')) : laatsteCommentaar };
+      if (hasM6 && pendingTool && siemens && !pendingTool.naam && msgNieuw) pendingTool.naam = laatsteCommentaar;
+      if (hasM6 && pendingTool) {
+        B.nieuweTool(pendingTool.nr, (pendingTool.naam || '').replace(/^\s*T\d+\s*[-:=]?\s*/i, ''), regel);
+        if (siemens) { const haakWissel = !!pendingTool.haak, nieuwVert = !haakWissel && (wisselM === 6 || (zonderM6 && wisselM === -1)); vertKop = nieuwVert; horizKop = wisselM === 66; kopAan = horizKop; kopC = 0; kopB = null; kopNul = [0,0,0]; berekenFrame(); }
+        if (pendingTool.naam) B.tool.diameter = diameterUitTekst(pendingTool.naam);
+        naamOpen = !pendingTool.naam; pendingTool = null; cyc = null; mcall = null; msgNieuw = false; if (siemens) laatsteCommentaar = '';
+      }
+      if (tNa) pendingTool = { nr: tNr, naam: siemens ? '' : laatsteCommentaar };
+      // G-codes
+      let overslaanAssen = false, machine53 = false, cycNieuw = false, g80 = false;
+      for (const v of g) {
+        if (v === 90) abs = true; else if (v === 91) abs = false;
+        else if (v === 17 || v === 18 || v === 19) vlak = v;
+        else if (v === 0 || v === 1 || v === 2 || v === 3) { modal = v; cyc = null; }
+        else if (v === 80) { cyc = null; g80 = true; }
+        else if (v === 98) g98 = true; else if (v === 99) g98 = false;
+        else if ([73, 74, 76, 81, 82, 83, 84, 85, 86, 87, 88, 89].includes(v)) { cyc = { g: v, R: cyc ? cyc.R : null, Z: cyc ? cyc.Z : null }; cycNieuw = true; }
+        else if (v === 4 || v === 10 || v === 28 || v === 30 || v === 50 || v === 92.1 || v === 54.1 && false) overslaanAssen = true;
+        else if (v === 53) machine53 = true;
+        else if (v === 92 || v === 52) {
+          // positie instellen: coördinaten verschuiven
+          if (Object.keys(ax).length) {
+            const nw = [0,1,2].map(k => ('XYZ'[k] in ax) ? ax['XYZ'[k]] : null);
+            if (v === 92) for (let k = 0; k < 3; k++) { if (nw[k] !== null) shift[k] += cur[k] - nw[k]; }
+            else for (let k = 0; k < 3; k++) { if (nw[k] !== null) shift[k] = nw[k]; }
+          } else if (v === 52) shift = [0,0,0];
+          zetFrame(v === 92 ? 'G92' : 'G52', regel); overslaanAssen = true;
+        }
+        else if (v === 68 || v === 69) {
+          if (v === 69) { g68M = I3(); g68c = [0,0,0]; g68Naam = ''; planeM = I3(); planeNul = [0,0,0]; planeNaam = ''; }
+          else {
+            const hoek = R !== null ? R : 0;
+            g68c = [ax.X !== undefined ? ax.X : cur[0], ax.Y !== undefined ? ax.Y : cur[1], 0];
+            g68M = rot(vlak === 17 ? 2 : vlak === 18 ? 1 : 0, hoek); g68Naam = 'G68 R' + fmt(hoek);
+          }
+          zetFrame(g68Naam, regel); overslaanAssen = true;
+        }
+        else if (v === 68.2) {
+          const ih = I !== null ? I : 0, jh = J !== null ? J : 0, kh = K !== null ? K : 0;
+          planeM = mul(rot(2, ih), mul(rot(0, jh), rot(2, kh)));
+          const o = [ax.X !== undefined ? ax.X : 0, ax.Y !== undefined ? ax.Y : 0, ax.Z !== undefined ? ax.Z : 0];
+          planeNul = B.machine(o[0], o[1], o[2]);
+          planeNaam = 'G68.2 I' + fmt(ih) + ' J' + fmt(jh) + ' K' + fmt(kh);
+          zetFrame(planeNaam, regel); overslaanAssen = true;
+        }
+      }
+      if (overslaanAssen) continue;
+      // cyclusparameters (Fanuc/Okuma)
+      if (cyc && cycNieuw || cyc) {
+        if (R !== null) cyc.R = R;
+        if ('Z' in ax) cyc.Z = ax.Z;
+      }
+      const heeftXY = ('X' in ax) || ('Y' in ax);
+      if (cyc && !heeftXY) continue;
+      if (cyc && (heeftXY || (cycNieuw && !('X' in ax) && !('Y' in ax) && false))) {
+        if (!B.tool) B.nieuweTool(0, 'Geen tool', regel);
+        const nieuwXY = cur.slice();
+        for (const k of ['X', 'Y']) if (k in ax) nieuwXY['XY'.indexOf(k)] = abs ? ax[k] : cur['XY'.indexOf(k)] + ax[k];
+        if (cyc.R !== null && cyc.Z !== null) {
+          const z0 = cur[2];
+          const rV = abs ? cyc.R : z0 + cyc.R;
+          const bodem = abs ? cyc.Z : rV + cyc.Z;
+          const zRet = g98 ? Math.max(z0, rV) : rV;
+          doeCyclus(nieuwXY[0], nieuwXY[1], Math.max(z0, rV), rV, rV, bodem, 'G' + cyc.g + (g98 ? ' G98' : ' G99'), regel, g98, zRet);
+          cur = [nieuwXY[0], nieuwXY[1], zRet];
+        } else { cur = nieuwXY; }
+        continue;
+      }
+      if (siemens && mcall && heeftXY) {
+        const nieuwXY = cur.slice();
+        for (const k of ['X', 'Y']) if (k in ax) nieuwXY['XY'.indexOf(k)] = abs ? ax[k] : cur['XY'.indexOf(k)] + ax[k];
+        for (const k of ['X', 'Y']) { if (k in incr) nieuwXY['XY'.indexOf(k)] = cur['XY'.indexOf(k)] + incr[k]; if (k in absA) nieuwXY['XY'.indexOf(k)] = absA[k]; }
+        siemensGat(mcall, nieuwXY[0], nieuwXY[1], regel);
+        cur[0] = nieuwXY[0]; cur[1] = nieuwXY[1];
+        continue;
+      }
+      const assen = Object.keys(ax).length + Object.keys(incr).length + Object.keys(absA).length;
+      const volleCirkel = !assen && (modal === 2 || modal === 3) && (I !== null || J !== null || K !== null || Object.keys(centrumAbs).length > 0);   // G2 I.. J.. zonder eindpunt = hele cirkel
+      if (!assen && !volleCirkel) continue;
+      if (!B.tool) B.nieuweTool(0, 'Geen tool', regel);
+      naamOpen = false;
+      const nieuw = cur.slice();
+      for (const [k, idx] of [['X',0],['Y',1],['Z',2]]) {
+        if (k in ax) nieuw[idx] = abs ? ax[k] : cur[idx] + ax[k];
+        if (k in incr) nieuw[idx] = cur[idx] + incr[k];
+        if (k in absA) nieuw[idx] = absA[k];
+      }
+      const rapidNu = modal === 0 || machine53;
+      if (modal === 0 || modal === 1 || machine53) {
+        B.lijnNaar(nieuw[0], nieuw[1], nieuw[2], rapidNu, false, regel);
+      } else {
+        // boog in het gekozen vlak
+        const [a, b, c] = vlak === 17 ? [0,1,2] : vlak === 18 ? [2,0,1] : [1,2,0];
+        const off = vlak === 17 ? [I, J] : vlak === 18 ? [K, I] : [J, K];
+        const offNm = vlak === 17 ? ['I', 'J'] : vlak === 18 ? ['K', 'I'] : ['J', 'K'];
+        const cw = modal === 2;
+        const x0 = cur[a], y0 = cur[b], x1 = nieuw[a], y1 = nieuw[b];
+        let centrum = null, volle = false;
+        if (R !== null) centrum = middelpuntR(x0, y0, x1, y1, R, cw);
+        else if (off[0] !== null || off[1] !== null || offNm[0] in centrumAbs || offNm[1] in centrumAbs) {
+          const cx = offNm[0] in centrumAbs ? centrumAbs[offNm[0]] : x0 + (off[0] || 0);
+          const cy = offNm[1] in centrumAbs ? centrumAbs[offNm[1]] : y0 + (off[1] || 0);
+          centrum = [cx, cy];
+          volle = Math.hypot(x1-x0, y1-y0) < 1e-6;
+        }
+        if (centrum) {
+          const pts = boogPunten(x0, y0, cur[c], x1, y1, nieuw[c], centrum[0], centrum[1], cw, volle);
+          for (const p of pts) {
+            const q = [0,0,0]; q[a] = p[0]; q[b] = p[1]; q[c] = p[2];
+            B.lijnNaar(q[0], q[1], q[2], false, true, regel);
+          }
+        } else B.lijnNaar(nieuw[0], nieuw[1], nieuw[2], false, false, regel);
+      }
+      cur = nieuw;
+    }
+    sluit(res, B);
+    return res;
+  }
+
+  function isHeidenhain(regels) {
+    let h = 0, iso = 0;
+    const reH = /^\s*(?:\d+\s+)?(L\s|CC\s|CR\s|CYCL\s|TOOL\s+CALL|PLANE\s|BEGIN\s+PGM|LBL\s)/i;
+    const reI = /(?:^|\s)G0?[0-3](?!\d)/i;
+    for (const r of regels) {
+      const s = r.replace(/;.*$/, '');
+      if (!s.trim()) continue;
+      if (reH.test(s)) h++; else if (reI.test(s)) iso++;
+    }
+    return h > 0 && h > iso;
+  }
+
+  function parseNC(text) {
+    const regels = text.split('\n').map(l => l.replace(/\r$/, ''));
+    const res = isHeidenhain(regels) ? bouwHeidenhain(regels) : bouwIso(regels, bepaalIsoDialect(regels));
+    res.regels = regels;
+    return res;
+  }
+
+  const api = { parseNC, diameterUitTekst };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NCParser = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script></script>
+<script>'use strict';
+(function () {
+  const $ = id => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const codeEl = $('code'), codeInner = $('codeInner');
+  const ROW = 18;
+  let inlineRij = null, bereikAan = false, bereikA = 0, bereikB = 0, regelKlem = [];
+
+  let res = null;                 // parseNC-resultaat
+  let selTool = -1;               // -1 = alle tools
+  let selSec = -1;                // -1 = alle vlakken
+  let vis = [];                   // per tool: getekend ja/nee (bolletje)
+  let selLine = 0;
+  let hover = -1;                 // segmentindex onder de muis
+  let mouse = { x: 0, y: 0 };
+  const view = { yaw: -30 * Math.PI / 180, pitch: 28 * Math.PI / 180, scale: 1, ox: 0, oy: 0, cx: 0, cy: 0, cz: 0 };
+  let W = 0, H = 0, dpr = 1;
+  let toolKleur = [];
+  let pivot = null;               // draaipunt in wereldcoördinaten (null = midden van de baan)
+  let pivotModus = false;
+  let lastT = 0;
+  let hoverGat = -1;
+  let gatMap = new Map();
+  let selGat = -1;
+  let sim = { aan: false, timer: null, lijst: [], idx: 0 };
+
+  // ---------- kleuren ----------
+  function kleurVoor(i) { const h = (i * 137.508) % 360; return [h, 65, 62]; }
+  const hsl = (c, a) => `hsla(${c[0]},${c[1]}%,${c[2]}%,${a})`;
+
+  // ---------- bestand laden ----------
+  let origTekst = '', bestandsnaam = '', gewijzigd = false;
+  function laadTekst(tekst, naam, behoud) {
+    const t0 = performance.now();
+    if (!behoud) { origTekst = tekst; bestandsnaam = naam || 'programma.h'; gewijzigd = false; }
+    if (!behoud && naam) recentBewaar(naam, tekst);
+    const bew = behoud ? bewaarStaat() : null;
+    res = NCParser.parseNC(tekst);
+    toolKleur = res.tools.map((t, i) => kleurVoor(i));
+    vis = res.tools.map(() => true);
+    gatMap = new Map();
+    // gaten op dezelfde hartlijn (zelfde x/y-positie, ook als de bovenkant of diepte verschilt) horen bij elkaar
+    const cl = new Map();
+    res.gaten.forEach((g, i) => {
+      g.i = i; let k;
+      const dx = g.bx - g.x, dy = g.by - g.y, dz = g.bzm - g.z, L = Math.hypot(dx, dy, dz);
+      if (g.bx !== undefined && L > 1e-6) {
+        let u = [dx / L, dy / L, dz / L];
+        const f = u.find(c => Math.abs(c) > 1e-6); if (f < 0) u = u.map(c => -c);
+        const bk = 'd' + u.map(c => Math.round(c * 20)).join('|');
+        const lijst = cl.get(bk) || []; cl.set(bk, lijst);
+        let nr = lijst.findIndex(c => {
+          const vx = g.x - c.p[0], vy = g.y - c.p[1], vz = g.z - c.p[2];
+          const cx = vy * c.u[2] - vz * c.u[1], cy = vz * c.u[0] - vx * c.u[2], cz = vx * c.u[1] - vy * c.u[0];
+          return Math.hypot(cx, cy, cz) < 0.6;
+        });
+        if (nr < 0) { lijst.push({ p: [g.x, g.y, g.z], u }); nr = lijst.length - 1; }
+        k = bk + '#' + nr;
+      } else k = Math.round(g.x * 2) + '|' + Math.round(g.y * 2) + '|' + Math.round(g.z * 2);
+      g.k = k; if (!gatMap.has(k)) gatMap.set(k, []); gatMap.get(k).push(i);
+    });
+    // per tool maar één keer in de groep (dezelfde tool die twee keer op dezelfde plek boort telt als één)
+    for (const [k, lijst] of gatMap) { const gezien = new Set(); gatMap.set(k, lijst.filter(i => { const t = res.gaten[i].tool; if (gezien.has(t)) return false; gezien.add(t); return true; })); }
+    selTool = -1; selSec = -1; selLine = 0; hover = -1; hoverGat = -1; selGat = -1;
+    stopSim();
+    if (bew) herstelStaat(bew);
+    zetBestandLabel();
+    bouwToolLijst();
+    bouwVlakChips();
+    inlineRij = null;
+    codeInner.style.height = (res.nLines * ROW) + 'px';
+    if (typeof zoekBouw === 'function' && $('zoekInp').value) { zoekBouw(); zoekTel(); }
+    if (!behoud) codeEl.scrollTop = 0;
+    renderCode();
+    $('leeg').style.display = 'none';
+    if (!behoud) fitAlles();
+    tekenen();
+    if (behoud) { bouwToolLijst(); bouwVlakChips(); }
+    status(`${res.dialect} · ${res.nLines} regels · ${res.tools.length} tools · ${res.segs.length / 6 | 0} bewegingen · ${res.gaten.length} gaten · ${(performance.now() - t0) | 0} ms` +
+      (res.onbekend ? ` · ${res.onbekend} regels met Q-parameters niet getekend` : ''));
+  }
+
+  function zetBestandLabel() {
+    $('bestand').textContent = (bestandsnaam || 'geen bestand') + (gewijzigd ? ' ✎ aangepast' : '');
+    $('herstel').style.display = gewijzigd ? '' : 'none';
+  }
+  const toolSleutel = t => t.nr + '#' + t.herhaling;
+  function bewaarStaat() {
+    const v = {}; res.tools.forEach((t, i) => { v[toolSleutel(t)] = vis[i]; });
+    return { v, sel: selTool >= 0 ? toolSleutel(res.tools[selTool]) : null, line: selLine, scroll: codeEl.scrollTop };
+  }
+  function herstelStaat(b) {
+    vis = res.tools.map(t => b.v[toolSleutel(t)] !== false);
+    if (b.sel) { const k = res.tools.findIndex(t => toolSleutel(t) === b.sel); selTool = k; }
+    selLine = Math.min(b.line, res.nLines);
+    codeEl.scrollTop = b.scroll;
+  }
+  $('open').addEventListener('click', () => $('file').click());
+  $('file').addEventListener('change', e => { const f = e.target.files[0]; if (f) leesBestand(f); });
+  function leesBestand(f) {
+    const r = new FileReader();
+    r.onload = () => laadTekst(String(r.result), f.name);
+    r.readAsText(f);
+  }
+  ['dragover', 'drop'].forEach(ev => document.addEventListener(ev, e => {
+    e.preventDefault();
+    if (ev === 'drop' && e.dataTransfer.files[0]) leesBestand(e.dataTransfer.files[0]);
+  }));
+  $('plak').addEventListener('click', () => { $('plakbox').style.display = 'flex'; $('plaktekst').focus(); });
+  $('plakannuleer').addEventListener('click', () => { $('plakbox').style.display = 'none'; });
+  $('plakok').addEventListener('click', () => {
+    const t = $('plaktekst').value;
+    $('plakbox').style.display = 'none';
+    if (t.trim()) laadTekst(t, 'geplakte tekst');
+  });
+
+  // ---------- toollijst ----------
+  function toolLabel(t) {
+    let s = 'T' + t.nr + (t.naam ? ' ' + t.naam : '');
+    if (t.herhaling > 1) s += ` (${t.herhaling}e)`;
+    s += t.diameter > 0 ? '  Ø' + t.diameter : '  Ø?';
+    return s;
+  }
+  function bouwToolLijst() {
+    const el = $('tools'); el.innerHTML = '';
+    const mk = (idx, kleur, tekst, aan, bolKlik) => {
+      const d = document.createElement('div');
+      d.className = 'tool' + (idx === selTool ? ' sel' : '') + (aan ? '' : ' uit');
+      d.innerHTML = `<span class="dot" style="${aan ? 'background:' + kleur : 'border:2px solid ' + kleur}"></span><span class="tn"></span>`;
+      d.querySelector('.tn').textContent = tekst;
+      d.addEventListener('click', () => kiesTool(idx));
+      d.querySelector('.dot').addEventListener('click', e => { e.stopPropagation(); bolKlik(); });
+      el.appendChild(d);
+    };
+    const alleAan = vis.every(v => v);
+    mk(-1, '#ddd', 'Alle tools', alleAan, () => { const n = !vis.every(v => v); vis = vis.map(() => n); bouwToolLijst(); tekenen(); });
+    res.tools.forEach((t, i) => mk(i, hsl(toolKleur[i], 1), toolLabel(t), vis[i], () => { vis[i] = !vis[i]; bouwToolLijst(); hover = -1; tekenen(); }));
+  }
+  function kiesTool(i) {
+    selTool = i; selSec = -1; stopSim();
+    if (i >= 0) { vis[i] = true; selLine = res.tools[i].regel; if (codeEl.clientHeight > 0) codeEl.scrollTop = Math.max(0, (selLine - 1) * ROW - codeEl.clientHeight / 3); }
+    bouwToolLijst(); bouwVlakChips();
+    renderCode(); tekenen();
+  }
+  function bouwVlakChips() {
+    const el = $('vlakken'); el.innerHTML = '';
+    if (selTool < 0) return;
+    const lijst = new Map();
+    for (let i = res.tools[selTool].segStart; i < res.tools[selTool].segEnd; i++) {
+      const s = res.meta[i].sec;
+      lijst.set(s, (lijst.get(s) || 0) + 1);
+    }
+    if (lijst.size < 2) return;
+    const lab = document.createElement('span'); lab.textContent = 'Vlak:'; lab.className = 'lab'; el.appendChild(lab);
+    const mk = (idx, tekst) => {
+      const b = document.createElement('button');
+      b.textContent = tekst; b.className = idx === selSec ? 'on' : '';
+      b.addEventListener('click', () => { selSec = idx; bouwVlakChips(); fitAlles(); tekenen(); });
+      el.appendChild(b);
+    };
+    mk(-1, 'Alle vlakken');
+    const gezien = new Set();
+    for (const [s] of lijst) {
+      const naam = res.secties[s].naam || ('Vlak ' + (s + 1));
+      if (gezien.has(naam)) continue; gezien.add(naam);
+      mk(s, naam);
+    }
+  }
+  function secOk(m) {
+    if (selTool < 0 || m.tool !== selTool || selSec < 0) return true;
+    const a = res.secties[selSec].naam, b = res.secties[m.sec].naam;
+    return m.sec === selSec || (a && a === b);
+  }
+
+  // ---------- 3D ----------
+  function projectie(x, y, z, out) {
+    const cy = Math.cos(view.yaw), sy = Math.sin(view.yaw), cp = Math.cos(view.pitch), sp = Math.sin(view.pitch);
+    x -= view.cx; y -= view.cy; z -= view.cz;
+    const x1 = cy * x - sy * y, y1 = sy * x + cy * y;
+    out[0] = W / 2 + view.ox + x1 * view.scale;
+    out[1] = H / 2 + view.oy - (z * cp + y1 * sp) * view.scale;
+    out[2] = y1 * cp - z * sp;
+  }
+  // draaien met een vast draaipunt: de plek van het draaipunt op het scherm blijft staan
+  function draai(dyaw, dpitch) {
+    const pv = pivot || [view.cx, view.cy, view.cz], a = [0, 0, 0], b = [0, 0, 0];
+    projectie(pv[0], pv[1], pv[2], a);
+    view.yaw += dyaw; view.pitch = Math.max(-1.5708, Math.min(1.5708, view.pitch + dpitch));
+    projectie(pv[0], pv[1], pv[2], b);
+    view.ox += a[0] - b[0]; view.oy += a[1] - b[1];
+  }
+  function zichtbaar(i) {
+    const m = res.meta[i];
+    if (!vis[m.tool] || !secOk(m)) return false;
+    if ((m.flags & 1) && !$('ijl').checked) return false;
+    return true;
+  }
+  function fitAlles() {
+    if (!res) return;
+    const s = res.segs; let n = 0;
+    let mn = [1e12, 1e12, 1e12], mx = [-1e12, -1e12, -1e12];
+    for (let i = 0; i < res.meta.length; i++) {
+      if (!vis[res.meta[i].tool] || !secOk(res.meta[i])) continue;
+      for (let k = 0; k < 6; k++) { const a = k % 3, v = s[i * 6 + k]; if (v < mn[a]) mn[a] = v; if (v > mx[a]) mx[a] = v; }
+      n++;
+    }
+    if (!n) { mn = [-100, -100, -100]; mx = [100, 100, 100]; }
+    view.cx = (mn[0] + mx[0]) / 2; view.cy = (mn[1] + mx[1]) / 2; view.cz = (mn[2] + mx[2]) / 2;
+    view.ox = view.oy = 0; pivot = null; zetPivotKnop();
+    // schaal: alle hoekpunten van de bounding box projecteren
+    view.scale = 1;
+    let minX = 1e12, maxX = -1e12, minY = 1e12, maxY = -1e12; const o = [0, 0, 0];
+    for (const x of [mn[0], mx[0]]) for (const y of [mn[1], mx[1]]) for (const z of [mn[2], mx[2]]) {
+      projectie(x, y, z, o);
+      minX = Math.min(minX, o[0]); maxX = Math.max(maxX, o[0]); minY = Math.min(minY, o[1]); maxY = Math.max(maxY, o[1]);
+    }
+    const bw = Math.max(1, maxX - minX), bh = Math.max(1, maxY - minY);
+    view.scale = Math.min((W * 0.88) / bw, (H * 0.88) / bh);
+    if (!isFinite(view.scale) || view.scale <= 0) view.scale = 0.2;
+  }
+
+  let rafPending = false;
+  function tekenen() { if (!rafPending) { rafPending = true; requestAnimationFrame(() => { rafPending = false; teken(); }); } }
+
+  function teken() {
+    if (!res) { ctx.clearRect(0, 0, W, H); return; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const s = res.segs, p0 = [0, 0, 0], p1 = [0, 0, 0];
+    const aantal = res.tools.length;
+    // stijl: 0 = normaal (niets gekozen), 1 = gedimd (een andere tool gekozen), 2 = gekozen tool
+    const doeTool = (t, stijl) => {
+      const rng = [res.tools[t].segStart, res.tools[t].segEnd];
+      const kl = toolKleur[t], dim = stijl === 1, sel = stijl === 2;
+      for (let rap = 0; rap < 2; rap++) {
+        if (rap && !$('ijl').checked) continue;
+        ctx.beginPath();
+        for (let i = rng[0]; i < rng[1]; i++) {
+          const m = res.meta[i];
+          if (!!(m.flags & 1) !== !!rap) continue;
+          if (!secOk(m)) continue;
+          projectie(s[i*6], s[i*6+1], s[i*6+2], p0);
+          projectie(s[i*6+3], s[i*6+4], s[i*6+5], p1);
+          ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]);
+        }
+        if (rap) {
+          ctx.setLineDash([3, 5]);
+          ctx.lineWidth = dim ? 0.7 : sel ? 1.2 : 0.8;
+          ctx.strokeStyle = dim ? hsl(kl, 0.1) : `hsla(${kl[0]},${kl[1]}%,${sel ? 70 : 62}%,${sel ? 0.6 : 0.3})`;
+        } else {
+          ctx.setLineDash([]);
+          ctx.lineWidth = dim ? 1.0 : sel ? 3.2 : 1.5;
+          ctx.strokeStyle = dim ? hsl(kl, 0.35) : hsl(kl, sel ? 1 : 0.85);
+        }
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    };
+    for (let t = 0; t < aantal; t++) if (vis[t] && t !== selTool) doeTool(t, selTool >= 0 ? 1 : 0);
+    if (selTool >= 0 && vis[selTool]) doeTool(selTool, 2);
+    const alle = selTool < 0;
+
+    // gaten
+    if ($('gaten').checked) {
+      const reps = gatReps();
+      for (const g of res.gaten) {
+        if (!vis[g.tool]) continue;
+        projectie(g.x, g.y, g.z, p0);
+        const isRep = reps.has(g.i);
+        ctx.strokeStyle = hsl(toolKleur[g.tool], (selTool < 0 || g.tool === selTool) ? 1 : 0.35);
+        ctx.lineWidth = 1.2;
+        if (isRep) { ctx.beginPath(); ctx.arc(p0[0], p0[1], 3.5, 0, 6.2832); ctx.stroke(); }
+        if (g.bx !== undefined) {
+          projectie(g.bx, g.by, g.bzm, p1);
+          ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke();
+        }
+        if ((gatMap.get(g.k) || []).length > 1 && isRep && (g.tool === selTool || (selGat >= 0 && res.gaten[selGat].k === g.k))) {
+          ctx.fillStyle = '#ffd9f4'; ctx.font = '10px sans-serif'; ctx.fillText('×' + gatMap.get(g.k).length, p0[0] + 5, p0[1] - 4);
+        }
+      }
+    }
+    if ($('gaten').checked) {
+      for (const [gi, kl, br] of [[hoverGat, '#fff', 2], [selGat, '#ffe14d', 3]]) {
+        if (gi < 0 || !res.gaten[gi] || !vis[res.gaten[gi].tool]) continue;
+        const g = res.gaten[gi]; projectie(g.x, g.y, g.z, p0);
+        ctx.strokeStyle = kl; ctx.lineWidth = br; ctx.beginPath(); ctx.arc(p0[0], p0[1], 7, 0, 6.2832); ctx.stroke();
+      }
+    }
+    // geselecteerde regel
+    if (selLine && res.eerste.has(selLine)) {
+      const a = res.eerste.get(selLine), b = res.laatste.get(selLine);
+      ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 3.4; ctx.beginPath();
+      for (let i = a; i <= b; i++) {
+        projectie(s[i*6], s[i*6+1], s[i*6+2], p0); projectie(s[i*6+3], s[i*6+4], s[i*6+5], p1);
+        ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]);
+      }
+      ctx.stroke();
+      projectie(s[b*6+3], s[b*6+4], s[b*6+5], p1);
+      ctx.fillStyle = '#ffe14d'; ctx.beginPath(); ctx.arc(p1[0], p1[1], 5, 0, 6.2832); ctx.fill();
+      if (sim.aan) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p1[0], p1[1], 9, 0, 6.2832); ctx.stroke(); }
+    }
+    // hover
+    if (hover >= 0) {
+      projectie(s[hover*6], s[hover*6+1], s[hover*6+2], p0); projectie(s[hover*6+3], s[hover*6+4], s[hover*6+5], p1);
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke();
+      const m = res.meta[hover], t = res.tools[m.tool];
+      const regels = ['Tool: ' + toolLabel(t).replace(/\s+Ø.*$/, ''),
+        `Regel ${m.line} · ${(m.flags & 1) ? 'Ijlgang' : (m.flags & 2) ? 'Boog' : 'Voeding'}`];
+      const sn = res.secties[m.sec].naam; if (sn) regels.push('Vlak: ' + sn);
+      ctx.font = '12px Consolas, monospace';
+      const bw = Math.max(...regels.map(r => ctx.measureText(r).width)) + 14, bh = regels.length * 16 + 8;
+      let tx = mouse.x + 16, ty = mouse.y + 16;
+      if (tx + bw > W) tx = mouse.x - 16 - bw; if (ty + bh > H) ty = mouse.y - 16 - bh;
+      ctx.fillStyle = 'rgba(20,22,30,.95)'; ctx.fillRect(tx, ty, bw, bh);
+      ctx.strokeStyle = '#555'; ctx.lineWidth = 1; ctx.strokeRect(tx + .5, ty + .5, bw, bh);
+      ctx.fillStyle = '#eee'; regels.forEach((r, i) => ctx.fillText(r, tx + 7, ty + 16 + i * 16));
+    }
+    // draaipunt
+    if (pivot) {
+      projectie(pivot[0], pivot[1], pivot[2], p0);
+      ctx.strokeStyle = '#ff4fd8'; ctx.lineWidth = 1.6; ctx.beginPath();
+      ctx.moveTo(p0[0] - 10, p0[1]); ctx.lineTo(p0[0] + 10, p0[1]); ctx.moveTo(p0[0], p0[1] - 10); ctx.lineTo(p0[0], p0[1] + 10); ctx.stroke();
+      ctx.beginPath(); ctx.arc(p0[0], p0[1], 6, 0, 6.2832); ctx.stroke();
+    }
+    // assen
+    const o = [0, 0, 0], ax = [[1, 0, 0, '#e55', 'X'], [0, 1, 0, '#5d5', 'Y'], [0, 0, 1, '#58f', 'Z']];
+    const sv = view.scale; view.scale = 1; const cx0 = view.cx, cy0 = view.cy, cz0 = view.cz, ox0 = view.ox, oy0 = view.oy;
+    view.cx = view.cy = view.cz = 0; view.ox = view.oy = 0;
+    ctx.font = '11px sans-serif';
+    for (const a of ax) {
+      projectie(a[0] * 36, a[1] * 36, a[2] * 36, o);
+      const bx = 50, by = H - 50;
+      ctx.strokeStyle = a[3]; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(bx, by);
+      ctx.lineTo(bx + (o[0] - W / 2), by + (o[1] - H / 2)); ctx.stroke();
+      ctx.fillStyle = a[3]; ctx.fillText(a[4], bx + (o[0] - W / 2) + 3, by + (o[1] - H / 2) + 3);
+    }
+    view.scale = sv; view.cx = cx0; view.cy = cy0; view.cz = cz0; view.ox = ox0; view.oy = oy0;
+  }
+
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    const r = $('view').getBoundingClientRect();
+    W = Math.max(50, r.width); H = Math.max(50, r.height);
+    cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    if (res) tekenen();
+  }
+  window.addEventListener('resize', () => { resize(); renderCode(); });
+
+  // ---------- muis ----------
+  let drag = null;
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  cv.addEventListener('mousedown', e => {
+    drag = { btn: e.button, x: e.clientX, y: e.clientY, moved: false };
+    e.preventDefault();
+  });
+  window.addEventListener('mouseup', e => {
+    if (drag && !drag.moved && drag.btn === 0 && res) {
+      klik(e.shiftKey);
+    }
+    drag = null;
+  });
+  window.addEventListener('mousemove', e => {
+    const r = cv.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top;
+    if (drag) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+      if (drag.moved) {
+        if (drag.btn === 2) { draai(dx * 0.008, dy * 0.008); }
+        else { view.ox += dx; view.oy += dy; }
+        drag.x = e.clientX; drag.y = e.clientY; hover = -1; tekenen();
+      }
+    } else if (res && e.target === cv) {
+      const gh = zoekGat(mouse.x, mouse.y);
+      if (gh !== hoverGat) { hoverGat = gh; tekenen(); }
+      const h = gh >= 0 ? -1 : zoekSegment(mouse.x, mouse.y);
+      if (h !== hover) { hover = h; tekenen(); } else if (h >= 0) tekenen();
+    }
+  });
+  cv.addEventListener('mouseleave', () => { if (hover >= 0) { hover = -1; tekenen(); } });
+  cv.addEventListener('wheel', e => {
+    e.preventDefault();
+    const f = Math.exp(-e.deltaY * 0.0012);
+    const r = cv.getBoundingClientRect(), mx = e.clientX - r.left - W / 2, my = e.clientY - r.top - H / 2;
+    view.ox = mx - (mx - view.ox) * f; view.oy = my - (my - view.oy) * f; view.scale *= f;
+    $('info').classList.add('klein'); hover = -1; tekenen();
+  }, { passive: false });
+  cv.addEventListener('dblclick', () => { fitAlles(); tekenen(); });
+  cv.addEventListener('auxclick', e => { if (e.button === 1) { fitAlles(); tekenen(); } });
+
+  function zoekSegment(mx, my) {
+    if (!res) return -1;
+    const s = res.segs, p0 = [0, 0, 0], p1 = [0, 0, 0]; let best = -1, bd = 36;
+    for (let i = 0; i < res.meta.length; i++) {
+      if (!zichtbaar(i)) continue;
+      projectie(s[i*6], s[i*6+1], s[i*6+2], p0); projectie(s[i*6+3], s[i*6+4], s[i*6+5], p1);
+      const minx = Math.min(p0[0], p1[0]) - 6, maxx = Math.max(p0[0], p1[0]) + 6;
+      if (mx < minx || mx > maxx) continue;
+      const miny = Math.min(p0[1], p1[1]) - 6, maxy = Math.max(p0[1], p1[1]) + 6;
+      if (my < miny || my > maxy) continue;
+      const dx = p1[0] - p0[0], dy = p1[1] - p0[1], l2 = dx * dx + dy * dy;
+      let t = l2 > 0 ? ((mx - p0[0]) * dx + (my - p0[1]) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t));
+      const ex = p0[0] + t * dx - mx, ey = p0[1] + t * dy - my, d = ex * ex + ey * ey;
+      if (d < bd) { bd = d; best = i; lastT = t; }
+    }
+    return best;
+  }
+
+
+  // per hartlijn één cirkel: voorkeur voor het gat van de gekozen tool, anders het eerste zichtbare
+  function gatReps() {
+    const rep = new Map();
+    res.gaten.forEach((g, i) => {
+      if (!vis[g.tool]) return;
+      const h = rep.get(g.k);
+      if (h === undefined || (g.tool === selTool && res.gaten[h].tool !== selTool)) rep.set(g.k, i);
+    });
+    return new Set(rep.values());
+  }
+  function zoekGat(mx, my) {
+    if (!res || !$('gaten').checked) return -1;
+    const o = [0, 0, 0]; let best = -1, bd = 14 * 14; const reps = gatReps();
+    for (let i = 0; i < res.gaten.length; i++) {
+      const g = res.gaten[i]; if (!vis[g.tool]) continue;
+      if (!reps.has(i) && i !== selGat) continue;
+      projectie(g.x, g.y, g.z, o);
+      const d = (o[0] - mx) * (o[0] - mx) + (o[1] - my) * (o[1] - my);
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  }
+  function gatGroep(gi) {
+    const g = res.gaten[gi];
+    return (gatMap.get(g.k) || [gi]).filter(i => vis[res.gaten[i].tool]);
+  }
+  function klik(shift) {
+    let g = zoekGat(mouse.x, mouse.y);
+    if (g >= 0 && !pivotModus && !shift) {
+      // staan er meer tools op dit gat en is er al een gekozen: ga naar de volgende
+      const grp = gatGroep(g), k = grp.indexOf(selGat);
+      if (grp.length > 1 && k >= 0) g = grp[(k + 1) % grp.length];
+    }
+    if (g >= 0) {
+      if (pivotModus || shift) {
+        const gg = res.gaten[g]; pivot = [gg.x, gg.y, gg.z]; pivotModus = false; zetPivotKnop(); tekenen();
+        status('Draaipunt vastgelegd op het gat: machine X ' + gg.x.toFixed(1) + '  Y ' + gg.y.toFixed(1) + '  Z ' + gg.z.toFixed(1), true);
+        return;
+      }
+      selGat = g; kiesRegel(res.gaten[g].line, true, null, g); return;
+    }
+    klikOpBaan(zoekSegment(mouse.x, mouse.y), shift);
+  }
+  function klikOpBaan(h, shift) {
+    if (h < 0) { return; }
+    if (pivotModus || shift) {
+      const s = res.segs, t = lastT;
+      pivot = [s[h*6] + t * (s[h*6+3] - s[h*6]), s[h*6+1] + t * (s[h*6+4] - s[h*6+1]), s[h*6+2] + t * (s[h*6+5] - s[h*6+2])];
+      pivotModus = false; zetPivotKnop(); tekenen();
+      status('Draaipunt vastgelegd: machine X ' + pivot[0].toFixed(1) + '  Y ' + pivot[1].toFixed(1) + '  Z ' + pivot[2].toFixed(1), true);
+      return;
+    }
+    selGat = -1; kiesRegel(res.meta[h].line, true, h);
+  }
+  function zetPivotKnop() {
+    const b = $('pivot');
+    b.textContent = pivotModus ? '⌖ Tik op een baan…' : pivot ? '⌖ Draaipunt wissen' : '⌖ Draaipunt kiezen';
+    b.classList.toggle('on', pivotModus || !!pivot);
+    if (typeof zetMini === 'function') zetMini();
+  }
+  function pivotKies() {
+    pivotModus = !pivotModus; zetPivotKnop(); zetMini();
+    status(pivotModus ? 'Tik op een baan of gat om het draaipunt daar vast te leggen.' : 'Draaipunt kiezen geannuleerd.', true);
+  }
+  function pivotWis() { pivot = null; pivotModus = false; zetPivotKnop(); zetMini(); tekenen(); status('Draaipunt gewist: er wordt om het midden van de baan gedraaid.', true); }
+  $('pivot').addEventListener('click', () => {
+    if (pivot && !pivotModus) { pivot = null; zetPivotKnop(); tekenen(); status('Draaipunt gewist: er wordt om het midden van de baan gedraaid.', true); return; }
+    pivotModus = !pivotModus; zetPivotKnop();
+    if (pivotModus) status('Klik of tik op een baan om het draaipunt daar vast te leggen (ook: Shift + klik).', true);
+  });
+
+  // ---------- info (zoals de hover in NCInsight, maar blijft staan) ----------
+  const f1 = v => (Math.round(v * 1000) / 1000).toFixed(3).replace(/\.?0+$/, '');
+  const xyz = v => `X${f1(v[0])}  Y${f1(v[1])}  Z${f1(v[2])}`;
+  function boortNaar(M) {
+    const x = -M[0][2], y = -M[1][2], z = -M[2][2], ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
+    if (ax >= ay && ax >= az) return x >= 0 ? 'X+' : 'X-';
+    if (ay >= az) return y >= 0 ? 'Y+' : 'Y-';
+    return z >= 0 ? 'Z+' : 'Z-';
+  }
+  // infovenster verschuifbaar (slepen aan de titelbalk, muis of vinger)
+  let sleep = null;
+  function maakSleepbaar() {
+    const kop = $('info').querySelector('.kop'); if (!kop) return;
+    kop.addEventListener('pointerdown', e => {
+      if (e.target.tagName === 'BUTTON') return;
+      const el = $('info'), vr = $('view').getBoundingClientRect(), r = el.getBoundingClientRect();
+      sleep = { dx: e.clientX - r.left, dy: e.clientY - r.top, vr, x0: e.clientX, y0: e.clientY, moved: false };
+      kop.setPointerCapture(e.pointerId); e.preventDefault();
+    });
+    kop.addEventListener('pointermove', e => {
+      if (!sleep) return; const el = $('info');
+      if (Math.abs(e.clientX - sleep.x0) + Math.abs(e.clientY - sleep.y0) > 5) sleep.moved = true;
+      let x = e.clientX - sleep.dx - sleep.vr.left, y = e.clientY - sleep.dy - sleep.vr.top;
+      x = Math.max(0, Math.min(sleep.vr.width - 60, x)); y = Math.max(0, Math.min(sleep.vr.height - 30, y));
+      el.style.left = x + 'px'; el.style.top = y + 'px'; el.dataset.versleept = '1';
+    });
+    const einde = () => { sleep = null; };
+    kop.addEventListener('pointerup', () => { if (sleep && !sleep.moved) $('info').classList.toggle('klein'); sleep = null; }); kop.addEventListener('pointercancel', einde);
+  }
+  function toonGatInfo(gi) {
+    const el = $('info'), g = res.gaten[gi], t = res.tools[g.tool], sec = res.secties[g.sec];
+    const rij = (k, v) => `<div><span class="k">${k}</span><span class="v">${v}</span></div>`;
+    const e = s2 => esc(String(s2));
+    // cyclus: laatste CYCL DEF (niet 7, 9, 10, 19, 247, 370) vóór deze regel, met de Q-parameters eronder
+    let cyc = '', par = [];
+    for (let i = g.line - 1; i >= 0 && i > g.line - 4000; i--) {
+      const m = /^\s*(?:\d+\s+)?CYCL\s+DEF\s+(\d+)(?:\.\d+)?\s*(.*)$/i.exec(res.regels[i]);
+      if (m && !['7', '9', '10', '19', '247', '370', '32', '14'].includes(m[1])) {
+        cyc = ('CYCL DEF ' + m[1] + ' ' + m[2]).replace(/\s*~\s*$/, '');
+        for (let k = i + 1; k < res.nLines && par.length < 12; k++) {
+          const q = res.regels[k];
+          if (!/^\s+\S/.test(q) && !/^\s*Q\d+/.test(q)) break;
+          par.push([k + 1, q.trim().replace(/\s*~\s*$/, '')]);
+        }
+        break;
+      }
+    }
+    const grp = gatGroep(gi);
+    let chips = '';
+    if (grp.length > 1) {
+      chips = '<div class="chips"><span class="k" style="min-width:0">Op dit gat:</span>' + grp.map(i => {
+        const tt = res.tools[res.gaten[i].tool];
+        const naam = ('T' + tt.nr + ' ' + (tt.naam || '')).trim().slice(0, 22) + (tt.herhaling > 1 ? ' (' + tt.herhaling + 'e)' : '');
+        return `<button class="chip${res.gaten[i].tool === res.gaten[gi].tool ? ' on' : ''}" data-gi="${i}">${e(naam)}</button>`;
+      }).join('') + '</div>';
+    }
+    let h = `<div class="kop"><b>${e('Gat · T' + t.nr + (t.naam ? ' ' + t.naam : '') + (t.herhaling > 1 ? ' (' + t.herhaling + 'e)' : ''))}</b><button id="infoX">✕</button></div>`;
+    h += chips;
+    h += rij('Regel', g.line);
+    h += `<div class="code ed" data-n="${g.line}" title="Lang drukken of dubbelklikken = regel aanpassen">${e((res.regels[g.line - 1] || '').trim())}</div>`;
+    if (cyc) h += rij('Cyclus', e(cyc));
+    if (sec.naam) h += rij('Vlak', e(sec.naam));
+    h += rij('Programma (vlak)', e(xyz([g.px, g.py, g.pz])));
+    if (g.cycTekst) h += rij('Cyclus', e(g.cycTekst));
+    if (g.boven !== undefined) h += rij('Bovenkant', 'Z' + f1(g.boven));
+    if (g.boven !== undefined && g.bz != null) h += rij('Diepte tot', 'Z' + f1(g.bz));
+    if (g.q203 !== undefined) h += rij('Bovenkant (Q203)', 'Z' + f1(g.q203));
+    if (g.q201 !== undefined && g.bz != null) h += rij('Diepte (Q201)', f1(g.q201) + ' → Z' + f1(g.bz));
+    h += rij('Machine', e(xyz([g.x, g.y, g.z])));
+    h += rij('Tool boort naar', boortNaar(sec.M));
+    if (!cyc) {
+      for (let i = g.line; i >= 1 && i > g.line - 4000; i--) {
+        const c = cyclusVanRegel(res.regels[i - 1] || '');
+        if (c && !c.heid) {
+          h += `<div class="k" style="margin-top:6px;color:#8fa0c4"><b>${e(c.titel)}</b> · regel ${i}</div>`;
+          c.par.forEach(p => { h += rij(e(p[0]), e(p[1]) + (p[2] ? ' <small style="color:#778">' + e(p[2]) + '</small>' : '')); });
+          break;
+        }
+      }
+    }
+    if (par.length) h += `<div class="code">${par.map(([n, q]) => `<div class="ed" data-n="${n}">${e(q)}</div>`).join('')}</div>`;
+    el.innerHTML = h; el.style.display = 'block'; el.classList.remove('klein'); if (!el.dataset.versleept) { el.style.left = ''; el.style.top = ''; } maakSleepbaar();
+    el.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
+      const n = parseInt(b.dataset.gi, 10); selGat = n; kiesRegel(res.gaten[n].line, true, null, n);
+    }));
+    $('infoX').addEventListener('click', () => { el.style.display = 'none'; });
+  }
+  function toonInfo(seg) {
+    const el = $('info');
+    if (seg == null || seg < 0) { el.style.display = 'none'; return; }
+    const m = res.meta[seg], t = res.tools[m.tool], sec = res.secties[m.sec], s = res.segs;
+    const beg = [s[seg*6], s[seg*6+1], s[seg*6+2]], eind = [s[seg*6+3], s[seg*6+4], s[seg*6+5]];
+    const Mm = sec.M, n = sec.nul;
+    const naarProg = p => { const d = [p[0] - n[0], p[1] - n[1], p[2] - n[2]]; return [0, 1, 2].map(j => Mm[0][j]*d[0] + Mm[1][j]*d[1] + Mm[2][j]*d[2]); };
+    const soort = (m.flags & 1) ? 'Ijlgang' : (m.flags & 2) ? 'Boog' : 'Voeding';
+    const rij = (k, v) => `<div><span class="k">${k}</span><span class="v">${v}</span></div>`;
+    const e = s2 => esc(String(s2));
+    let h = `<div class="kop"><b>${e('T' + t.nr + (t.naam ? ' ' + t.naam : '') + (t.herhaling > 1 ? ' (' + t.herhaling + 'e)' : ''))}</b><button id="infoX">✕</button></div>`;
+    h += rij('Regel', m.line + ' · ' + soort);
+    h += `<div class="code ed" data-n="${m.line}" title="Lang drukken of dubbelklikken = regel aanpassen">${e((res.regels[m.line - 1] || '').trim())}</div>`;
+    if (sec.naam) h += rij('Vlak', e(sec.naam));
+    if (sec.detail && !(sec.naam && sec.detail.includes(sec.naam))) h += rij('Plane', e(sec.detail));
+    h += rij('Programma (vlak)', e(xyz(naarProg(eind))));
+    h += rij('Machine eind', e(xyz(eind)));
+    h += rij('Machine begin', e(xyz(beg)));
+    h += rij('Nulpunt', e(xyz(n)));
+    h += rij('Tool boort naar', boortNaar(Mm));
+    el.innerHTML = h; el.style.display = 'block'; el.classList.remove('klein'); if (!el.dataset.versleept) { el.style.left = ''; el.style.top = ''; } maakSleepbaar();
+    $('infoX').addEventListener('click', () => { el.style.display = 'none'; });
+  }
+
+  // ---------- aanraking (telefoon/tablet) ----------
+  let tch = null;
+  const tpos = e => { const r = cv.getBoundingClientRect(); return [...e.touches].map(t => [t.clientX - r.left, t.clientY - r.top]); };
+  cv.addEventListener('touchstart', e => {
+    e.preventDefault(); const p = tpos(e);
+    if (p.length === 1) tch = { n: 1, x: p[0][0], y: p[0][1], sx: p[0][0], sy: p[0][1], moved: false };
+    else if (p.length >= 2) tch = { n: 2, d: Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]), cx: (p[0][0] + p[1][0]) / 2, cy: (p[0][1] + p[1][1]) / 2, moved: true };
+  }, { passive: false });
+  cv.addEventListener('touchmove', e => {
+    if (!tch) return; e.preventDefault(); const p = tpos(e); hover = -1;
+    if (tch.n === 1 && p.length === 1) {
+      const dx = p[0][0] - tch.x, dy = p[0][1] - tch.y;
+      if (Math.abs(p[0][0] - tch.sx) + Math.abs(p[0][1] - tch.sy) > 8) tch.moved = true;
+      if (tch.moved) { draai(dx * 0.008, dy * 0.008); tekenen(); }
+      tch.x = p[0][0]; tch.y = p[0][1];
+    } else if (p.length >= 2) {
+      if (tch.n !== 2) { tch = { n: 2, d: Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]), cx: (p[0][0] + p[1][0]) / 2, cy: (p[0][1] + p[1][1]) / 2, moved: true }; return; }
+      const d = Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]), cx = (p[0][0] + p[1][0]) / 2, cy = (p[0][1] + p[1][1]) / 2;
+      const f = d / Math.max(1, tch.d), mx = cx - W / 2, my = cy - H / 2;
+      view.ox += cx - tch.cx; view.oy += cy - tch.cy;
+      view.ox = mx - (mx - view.ox) * f; view.oy = my - (my - view.oy) * f; view.scale *= f;
+      tch.d = d; tch.cx = cx; tch.cy = cy; $('info').classList.add('klein'); tekenen();
+    }
+  }, { passive: false });
+  let laatsteTik = null;
+  cv.addEventListener('touchend', e => {
+    if (tch && tch.n === 1 && !tch.moved && res) {
+      mouse.x = tch.sx; mouse.y = tch.sy;
+      const nu = Date.now();
+      if (laatsteTik && nu - laatsteTik.t < 350 && Math.hypot(tch.sx - laatsteTik.x, tch.sy - laatsteTik.y) < 40) {
+        // dubbeltik = inzoomen op die plek
+        const f = 2, mx = tch.sx - W / 2, my = tch.sy - H / 2;
+        view.ox = mx - (mx - view.ox) * f; view.oy = my - (my - view.oy) * f; view.scale *= f;
+        $('info').classList.add('klein'); hover = -1; tekenen(); laatsteTik = null;
+      } else {
+        laatsteTik = { t: nu, x: tch.sx, y: tch.sy };
+        klik(false); hover = -1; tekenen();
+      }
+    }
+    if (e.touches.length === 0) tch = null;
+  });
+
+  // ---------- kijkrichtingen ----------
+  const stand = { boven: [0, 90], voor: [0, 0], rechts: [-90, 0], iso: [-30, 28] };
+  document.querySelectorAll('[data-stand]').forEach(b => b.addEventListener('click', () => {
+    const s = stand[b.dataset.stand];
+    view.yaw = s[0] * Math.PI / 180; view.pitch = s[1] * Math.PI / 180; fitAlles(); tekenen();
+  }));
+  $('fit').addEventListener('click', () => { fitAlles(); tekenen(); });
+  ['ijl', 'gaten'].forEach(id => $(id).addEventListener('change', () => { hover = -1; tekenen(); }));
+
+  // ---------- code ----------
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  let zoekLijst = [], zoekSet = new Set(), zoekRegel = -1;
+  function renderCode() {
+    if (!res) return;
+    const top = codeEl.scrollTop, h = codeEl.clientHeight;
+    const a = Math.max(0, Math.floor(top / ROW) - 5), b = Math.min(res.nLines, Math.ceil((top + h) / ROW) + 5);
+    let html = '';
+    const eN = (inlineRij && inlineRij.isConnected) ? parseInt(inlineRij.dataset.n, 10) : 0;
+    for (let i = a; i < b; i++) {
+      const n = i + 1, t = res.regels[i];
+      if (n === eN) continue;
+      const bew = res.eerste.has(n);
+      html += `<div class="rij${n === selLine ? ' sel' : ''}${bew ? ' bew' : ''}${bereikAan && n >= Math.min(bereikA, bereikB) && n <= Math.max(bereikA, bereikB) ? ' ber' : ''}${zoekSet.has(n) ? (n === zoekRegel ? ' zoek' : ' tref') : ''}" style="top:${i * ROW}px" data-n="${n}"><span class="nr">${n}</span><span class="tx">${esc(t)}</span></div>`;
+    }
+    if (eN) {
+      Array.from(codeInner.children).forEach(c => { if (c !== inlineRij) c.remove(); });
+      codeInner.insertAdjacentHTML('beforeend', html);
+    } else codeInner.innerHTML = html;
+    zetThumb();
+  }
+  codeEl.addEventListener('scroll', renderCode);
+  // grote scrollbalk
+  const scrEl = $('scr'), thumbEl = $('thumb');
+  function zetThumb() {
+    const sh = codeEl.scrollHeight, ch = codeEl.clientHeight, tr = scrEl.clientHeight;
+    if (!tr) return;
+    const th = Math.max(46, Math.min(tr, tr * ch / Math.max(sh, 1)));
+    const max = sh - ch, f = max > 0 ? codeEl.scrollTop / max : 0;
+    thumbEl.style.height = th + 'px'; thumbEl.style.top = (f * (tr - th)) + 'px';
+  }
+  function scrollNaarY(clientY) {
+    const r = scrEl.getBoundingClientRect(), th = thumbEl.offsetHeight;
+    const f = Math.max(0, Math.min(1, (clientY - r.top - th / 2) / Math.max(1, r.height - th)));
+    codeEl.scrollTop = f * (codeEl.scrollHeight - codeEl.clientHeight);
+  }
+  scrEl.addEventListener('pointerdown', e => { scrEl.setPointerCapture(e.pointerId); scrEl.classList.add('act'); scrollNaarY(e.clientY); e.preventDefault(); });
+  scrEl.addEventListener('pointermove', e => { if (scrEl.classList.contains('act')) scrollNaarY(e.clientY); });
+  const scrEinde = () => scrEl.classList.remove('act');
+  scrEl.addEventListener('pointerup', scrEinde); scrEl.addEventListener('pointercancel', scrEinde);
+  window.addEventListener('resize', zetThumb);
+  // zoeken
+  function zoekBouw() {
+    const q = $('zoekInp').value.trim().toUpperCase();
+    zoekLijst = []; zoekSet = new Set(); zoekRegel = -1;
+    if (q && res) for (let i = 0; i < res.nLines; i++) if (res.regels[i].toUpperCase().includes(q)) { zoekLijst.push(i + 1); }
+    zoekSet = new Set(zoekLijst);
+    return q;
+  }
+  function zoekTel() { $('zoekTel').textContent = zoekLijst.length ? (zoekLijst.indexOf(zoekRegel) + 1) + '/' + zoekLijst.length : ($('zoekInp').value.trim() ? '0' : ''); }
+  function zoekGa(n, kies) {
+    zoekRegel = n; zoekTel();
+    if (kies) kiesRegel(n, true); else { scrollNaarRegel(n); renderCode(); }
+  }
+  function zoekStap(r) {
+    if (!zoekLijst.length) return;
+    const top = codeEl.scrollTop;
+    let i = zoekLijst.indexOf(zoekRegel);
+    if (i < 0) { i = r > 0 ? zoekLijst.findIndex(n => (n - 1) * ROW >= top) : -1; if (r > 0 && i < 0) i = 0; if (r < 0) { for (let k = zoekLijst.length - 1; k >= 0; k--) if ((zoekLijst[k] - 1) * ROW < top) { i = k; break; } if (i < 0) i = zoekLijst.length - 1; } }
+    else i = (i + r + zoekLijst.length) % zoekLijst.length;
+    zoekGa(zoekLijst[i], true);
+  }
+  $('zoekInp').addEventListener('input', () => { zoekBouw(); if (zoekLijst.length) zoekGa(zoekLijst[0], false); else { zoekTel(); renderCode(); } });
+  $('zoekInp').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); zoekStap(e.shiftKey ? -1 : 1); } });
+  $('zoekDn').addEventListener('click', () => zoekStap(1));
+  $('zoekUp').addEventListener('click', () => zoekStap(-1));
+  codeInner.addEventListener('click', e => {
+    const r = e.target.closest('.rij'); if (!r) return;
+    if (geblokkeerd) { geblokkeerd = false; return; }
+    if (bereikAan) { bereikB = parseInt(r.dataset.n, 10); zetBereikBar(); renderCode(); return; }
+    if (r === inlineRij) return;            // al in bewerking: laat de browser de cursor/selectie afhandelen
+    kiesRegel(parseInt(r.dataset.n, 10), false);
+  });
+  function scrollNaarRegel(n) {
+    const y = (n - 1) * ROW, top = codeEl.scrollTop, h = codeEl.clientHeight;
+    if (y < top + ROW || y > top + h - 2 * ROW) codeEl.scrollTop = Math.max(0, y - h / 2);
+  }
+  const SIEM_PAR = {
+    81: ['RTP', 'RFP', 'SDIS', 'DP', 'DPR'], 82: ['RTP', 'RFP', 'SDIS', 'DP', 'DPR', 'DTB'],
+    83: ['RTP', 'RFP', 'SDIS', 'DP', 'DPR', 'FDEP', 'FDPR', 'DAM', 'DTB', 'DTS', 'FRF', 'VARI', '_AXN', '_MDEP', '_VRT', '_DTD', '_DIS1'],
+    84: ['RTP', 'RFP', 'SDIS', 'DP', 'DPR', 'DTB', 'SDAC', 'MPIT', 'PIT', 'POSS', 'SST', 'SST1', 'AXN', 'PTAB', 'TECHNO', 'VARI', 'DAM', 'VRT'],
+    85: ['RTP', 'RFP', 'SDIS', 'DP', 'DPR', 'DTB', 'FFR', 'RFF'], 86: ['RTP', 'RFP', 'SDIS', 'DP', 'DPR', 'DTB', 'SDIR', 'RPA', 'RPO', 'RPAP', 'POSS'],
+    87: ['RTP', 'RFP', 'SDIS', 'DP', 'DPR', 'DTB', 'SDIR'], 88: ['RTP', 'RFP', 'SDIS', 'DP', 'DPR', 'DTB', 'SDIR'], 89: ['RTP', 'RFP', 'SDIS', 'DP', 'DPR', 'DTB'],
+    840: ['RTP', 'RFP', 'SDIS', 'DP', 'DPR', 'DTB', 'SDR', 'SDAC', 'ENC', 'MPIT', 'PIT', 'AXN', 'PTAB', 'TECHNO', 'VARI', 'DAM', 'VRT']
+  };
+  const SIEM_UITLEG = { RTP: 'terugtrekvlak', RFP: 'referentievlak (bovenkant)', SDIS: 'veiligheidsafstand', DP: 'einddiepte (abs.)', DPR: 'einddiepte (rel.)', DTB: 'wachttijd op bodem', FDEP: 'eerste boordiepte', FDPR: 'eerste boordiepte (rel.)', DAM: 'degressie', DTS: 'wachttijd boven', FRF: 'voedingsfactor', VARI: 'variant', MPIT: 'spoed (maat M)', PIT: 'spoed', SDAC: 'draairichting na cyclus', POSS: 'spilpositie' };
+  const SIEM_NAAM = { 81: 'Boren, centreren', 82: 'Boren, verzinken (wachttijd)', 83: 'Diep boren (spaanbreken/ontspanen)', 84: 'Tappen, vast', 840: 'Tappen met compensatiehouder', 85: 'Ruimen 1', 86: 'Uitdraaien', 87: 'Boren met stop 1', 88: 'Boren met stop 2', 89: 'Ruimen 2 (wachttijd)' };
+  const FANUC_NAAM = { 73: 'Diep boren (spaanbreken)', 74: 'Links tappen', 76: 'Fijn uitboren', 81: 'Boren', 82: 'Boren met wachttijd', 83: 'Diep boren', 84: 'Tappen', 85: 'Ruimen', 86: 'Uitboren', 87: 'Uitboren (achterwaarts)', 88: 'Uitboren met stop', 89: 'Uitboren met wachttijd' };
+  function cyclusVanRegel(tekst) {
+    const t = tekst.replace(/^\s*N\d+\s*/i, '').replace(/\(.*?MSG.*$/i, '').trim();
+    let m = /^(MCALL\s+)?CYCLE(8[1-9]|840)\s*\(([^)]*)\)/i.exec(t);
+    if (m) {
+      const nr = parseInt(m[2], 10), w = m[3].split(','), nm = SIEM_PAR[nr] || [];
+      const par = w.map((v, i) => [nm[i] || 'par ' + (i + 1), v.trim()]).filter(p => p[1] !== '');
+      return { titel: 'CYCLE' + nr + ' · ' + (SIEM_NAAM[nr] || ''), extra: m[1] ? 'MCALL: geldt voor elke volgende positie tot MCALL zonder cyclus' : '', par: par.map(p => [p[0], p[1], SIEM_UITLEG[p[0]] || '']) };
+    }
+    m = /(?:^|\s)G(73|74|76|8[1-9])(?!\d)(.*)$/i.exec(t.replace(/\(.*?\)/g, '').replace(/;.*$/, ''));
+    if (m) {
+      const par = [...m[2].matchAll(/([XYZRQPFKLIJ])\s*(-?\d*\.?\d+)/gi)].map(x => [x[1].toUpperCase(), x[2], { X: 'positie X', Y: 'positie Y', Z: 'bodem (Z)', R: 'R-vlak', Q: 'steekdiepte', P: 'wachttijd', F: 'voeding', K: 'herhalingen', L: 'herhalingen' }[x[1].toUpperCase()] || '']);
+      return { titel: 'G' + m[1] + ' · ' + (FANUC_NAAM[m[1]] || ''), extra: '', par };
+    }
+    m = /^(?:\d+\s+)?CYCL\s+DEF\s+(\d+)(?:\.\d+)?\s*(.*)$/i.exec(t);
+    if (m && !['7', '9', '10', '19', '247', '370', '32', '14'].includes(m[1])) return { titel: 'CYCL DEF ' + m[1], extra: m[2].replace(/\s*~\s*$/, ''), par: null, heid: true };
+    return null;
+  }
+  function toonCyclusInfo(n) {
+    if (!res) return;
+    const c = cyclusVanRegel(res.regels[n - 1] || ''); if (!c) return;
+    const el = $('info'), e = s2 => esc(String(s2));
+    const rij = (k, v, u) => `<div><span class="k">${k}</span><span class="v">${v}${u ? ' <small style="color:#778">' + e(u) + '</small>' : ''}</span></div>`;
+    let h = `<div class="kop"><b>${e(c.titel)}</b><button id="infoX">✕</button></div>`;
+    h += rij('Regel', n);
+    h += `<div class="code ed" data-n="${n}" title="Lang drukken of dubbelklikken = regel aanpassen">${e((res.regels[n - 1] || '').trim())}</div>`;
+    if (c.extra) h += `<div style="color:#8fa0c4;padding:2px 0">${e(c.extra)}</div>`;
+    if (c.par) c.par.forEach(p => { h += rij(e(p[0]), e(p[1]), p[2]); });
+    if (c.heid) {
+      const par = [];
+      for (let k = n; k < res.nLines && par.length < 12; k++) {
+        const q = res.regels[k];
+        if (!/^\s+\S/.test(q) && !/^\s*Q\d+/.test(q)) break;
+        par.push([k + 1, q.trim().replace(/\s*~\s*$/, '')]);
+      }
+      if (par.length) h += `<div class="code">${par.map(([nn, q]) => `<div class="ed" data-n="${nn}">${e(q)}</div>`).join('')}</div>`;
+    }
+    const aantal = res.gaten.filter(g => g.line === n).length;
+    if (aantal) h += rij('Gaten op deze regel', aantal);
+    el.innerHTML = h; el.style.display = 'block'; el.classList.remove('klein'); if (!el.dataset.versleept) { el.style.left = ''; el.style.top = ''; } maakSleepbaar();
+    $('infoX').addEventListener('click', () => { el.style.display = 'none'; });
+  }
+  function kiesRegel(n, scroll, seg, gat) {
+    selLine = n;
+    if (scroll) scrollNaarRegel(n);
+    renderCode(); tekenen();
+    if (gat != null && gat >= 0) toonGatInfo(gat);
+    else {
+      if (seg == null) selGat = -1; toonInfo(seg != null ? seg : res.eerste.has(n) ? res.laatste.get(n) : -1);
+      if (seg == null) toonCyclusInfo(n);
+    }
+    if (res.eerste.has(n)) {
+      const m = res.meta[res.eerste.get(n)], t = res.tools[m.tool], sn = res.secties[m.sec].naam;
+      status(`Regel ${n} · ${toolLabel(t)}${sn ? ' · ' + sn : ''}`);
+    } else status(`Regel ${n}`);
+  }
+  function stapRegel(d) {
+    if (!res) return;
+    let n = selLine;
+    for (let k = 0; k < 5000; k++) {
+      n += d; if (n < 1 || n > res.nLines) return;
+      if (res.eerste.has(n)) {
+        if (selTool >= 0 && res.meta[res.eerste.get(n)].tool !== selTool) continue;
+        kiesRegel(n, true); return;
+      }
+    }
+  }
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' && e.target.type === 'text') return;
+    if (e.key === 'ArrowDown') { stapRegel(1); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { stapRegel(-1); e.preventDefault(); }
+    else if (e.key === 'r' || e.key === 'R') { draai(Math.PI / 2, 0); tekenen(); }
+    else if (e.key === 'Escape' && volAan) { volledig(false); }
+    else if (e.key === 'Escape') { selLine = 0; stopSim(); renderCode(); tekenen(); }
+  });
+
+  // ---------- regel aanpassen (lang drukken, dubbelklik of rechtermuisknop) ----------
+  let editN = 0, pressT = null, pressXY = null, geblokkeerd = false;
+  function openEdit(n) {
+    if (!res || n < 1 || n > res.nLines) return;
+    editN = n; selLine = n; renderCode(); tekenen();
+    $('editBar').style.display = 'flex'; $('editNr').textContent = 'Regel ' + n; scrollNaarRegel(n);
+    const inp = $('editInp'); inp.value = res.regels[n - 1]; inp.focus(); inp.select();
+  }
+  function sluitEdit() {
+    editN = 0; $('editBar').style.display = 'none'; $('editBar').classList.remove('inl'); vvPaneel(false);
+    if (inlineRij) { const was = inlineRij; inlineRij = null; if (was.isConnected) { was.querySelector('.tx').blur(); renderCode(); } }
+  }
+  function pasToe(nieuweRegels, selNa) {
+    const tekst = nieuweRegels.join('\n');
+    gewijzigd = tekst !== origTekst;
+    selLine = selNa || selLine;
+    const gaten = selGat;
+    laadTekst(tekst, bestandsnaam, true);
+    zetBestandLabel();
+    if (res.eerste.has(selLine)) kiesRegel(selLine, true);
+  }
+  function bewaarEdit() {
+    if (!editN) return;
+    if (inlineRij) { inlineCommit(); return; }
+    const r = res.regels.slice(); const nieuw = $('editInp').value;
+    const n = editN; sluitEdit();
+    if (nieuw === r[n - 1]) return;
+    r[n - 1] = nieuw; pasToe(r, n);
+  }
+  $('editOk').addEventListener('click', bewaarEdit);
+  $('editX').addEventListener('click', sluitEdit);
+  $('editInp').addEventListener('keydown', e => { if (e.key === 'Enter') bewaarEdit(); else if (e.key === 'Escape') sluitEdit(); e.stopPropagation(); });
+  $('editIns').addEventListener('click', () => {
+    if (!editN) return;
+    const r = res.regels.slice(), n = editN, inl = !!inlineRij, parts = inl ? leesInline() : [r[n - 1]];
+    sluitEdit(); r.splice(n - 1, 1, ...parts, ''); const m = n + parts.length; pasToe(r, m);
+    if (inl) { selLine = m; scrollNaarRegel(m); renderCode(); const nw = codeInner.querySelector('.rij[data-n="' + m + '"]'); if (nw) inlineStart(nw); } else openEdit(m);
+  });
+  $('editDel').addEventListener('click', () => { if (!editN || res.nLines < 2) return; const r = res.regels.slice(); const n = editN; sluitEdit(); r.splice(n - 1, 1); pasToe(r, Math.min(n, r.length)); });
+  $('herstel').addEventListener('click', () => { sluitEdit(); gewijzigd = false; laadTekst(origTekst, bestandsnaam, true); zetBestandLabel(); });
+  $('kopieer').addEventListener('click', async () => {
+    const t = res.regels.join('\n');
+    try { await navigator.clipboard.writeText(t); status('Code gekopieerd naar het klembord (' + res.nLines + ' regels).'); }
+    catch (e) { status('Kopiëren is hier niet toegestaan; gebruik de offline versie of de knop Bewaar.'); }
+  });
+  $('bewaar').addEventListener('click', () => {
+    try {
+      const blob = new Blob([res.regels.join('\n')], { type: 'text/plain' });
+      const u = URL.createObjectURL(blob), l = document.createElement('a');
+      l.href = u; l.download = (bestandsnaam || 'programma.h').replace(/ \(voorbeeld\)$/, ''); document.body.appendChild(l); l.click(); l.remove();
+      status('Bestand bewaard als ' + l.download + ' (als de browser het toestaat; anders: Kopieer code).');
+    } catch (e) { status('Bewaren lukt hier niet; gebruik Kopieer code.'); }
+  });
+  // dezelfde bediening in het infovenster (regel en Q-parameters)
+  const infoEl = $('info');
+  infoEl.addEventListener('pointerdown', e => {
+    const r = e.target.closest('.ed'); if (!r) return;
+    const n = parseInt(r.dataset.n, 10); pressXY = [e.clientX, e.clientY];
+    clearTimeout(pressT); pressT = setTimeout(() => { openEdit(n); }, 550);
+  });
+  infoEl.addEventListener('pointermove', e => { if (pressXY && Math.abs(e.clientX - pressXY[0]) + Math.abs(e.clientY - pressXY[1]) > 10) { clearTimeout(pressT); pressXY = null; } });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => infoEl.addEventListener(ev, () => clearTimeout(pressT)));
+  infoEl.addEventListener('contextmenu', e => { const r = e.target.closest('.ed'); if (r) { e.preventDefault(); clearTimeout(pressT); openEdit(parseInt(r.dataset.n, 10)); } });
+  infoEl.addEventListener('dblclick', e => { const r = e.target.closest('.ed'); if (r) openEdit(parseInt(r.dataset.n, 10)); });
+  // ---------- direct bewerken in de code (tik op de tekst: gewoon typen, selecteren, kopiëren, plakken) ----------
+  function leesInline() {
+    const t = (inlineRij.querySelector('.tx').innerText || '').replace(/\r/g, '').replace(/\u00a0/g, ' ');
+    const d = t.split('\n'); while (d.length > 1 && d[d.length - 1] === '') d.pop();
+    return d;
+  }
+  function vvPaneel(aan) {
+    const wrap = $('codeWrap'), app = $('app'), vv = window.visualViewport;
+    if (!aan || !vv || window.innerWidth > 820) { wrap.style.cssText = ''; app.classList.remove('bwkMode'); return; }
+    app.classList.add('bwkMode');
+    wrap.style.cssText = `position:fixed;left:0;right:0;top:${vv.offsetTop}px;height:${vv.height}px;width:100%;bottom:auto;z-index:40;display:flex`;
+    if (editN) { scrollNaarRegel(editN); renderCode(); }
+  }
+  if (window.visualViewport) ['resize', 'scroll'].forEach(ev => window.visualViewport.addEventListener(ev, () => { if (inlineRij) vvPaneel(true); }));
+  function inlineStart(rij, x, y) {
+    const n = parseInt(rij.dataset.n, 10); let tx = rij.querySelector('.tx');
+    inlineRij = rij; editN = n;
+    tx.contentEditable = 'plaintext-only'; if (tx.contentEditable !== 'plaintext-only') tx.contentEditable = 'true';
+    tx.spellcheck = false; tx.setAttribute('autocapitalize', 'characters'); tx.setAttribute('autocorrect', 'off');
+    rij.classList.add('bwk');
+    $('editBar').classList.add('inl'); $('editBar').style.display = 'flex'; $('editNr').textContent = 'Regel ' + n;
+    vvPaneel(true);
+    rij = codeInner.querySelector('.rij[data-n="' + n + '"]') || rij; inlineRij = rij;
+    tx = rij.querySelector('.tx'); tx.focus();
+    try {
+      let rg = null;
+      if (x != null && document.caretRangeFromPoint) rg = document.caretRangeFromPoint(x, y);
+      else if (x != null && document.caretPositionFromPoint) { const p = document.caretPositionFromPoint(x, y); if (p) { rg = document.createRange(); rg.setStart(p.offsetNode, p.offset); } }
+      if (!rg || !tx.contains(rg.startContainer)) { rg = document.createRange(); rg.selectNodeContents(tx); rg.collapse(false); }
+      rg.collapse(true);
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(rg);
+    } catch (er) {}
+    tx.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); bewaarEdit(); } else if (ev.key === 'Escape') { ev.preventDefault(); sluitEdit(); } ev.stopPropagation(); };
+  }
+  // true als er iets gewijzigd is (en dus alles opnieuw is opgebouwd)
+  function inlineCommit() {
+    if (!inlineRij) return false;
+    const n = editN, parts = leesInline(), r = res.regels.slice();
+    sluitEdit();
+    if (parts.length === 1 && parts[0] === r[n - 1]) return false;
+    r.splice(n - 1, 1, ...parts); pasToe(r, n); return true;
+  }
+
+  // regel aanpassen: lang drukken, dubbelklik of rechtermuisknop op de tekst (bewerkbalk onderin)
+
+  codeInner.addEventListener('pointerdown', e => {
+    const r = e.target.closest('.rij'); if (!r || e.target.closest('.nr')) return;
+    const n = parseInt(r.dataset.n, 10); pressXY = [e.clientX, e.clientY];
+    clearTimeout(pressT);
+    pressT = setTimeout(() => { geblokkeerd = true; openEdit(n); }, 550);
+  });
+  codeInner.addEventListener('pointermove', e => { if (pressXY && Math.abs(e.clientX - pressXY[0]) + Math.abs(e.clientY - pressXY[1]) > 10) { clearTimeout(pressT); pressXY = null; } });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => codeInner.addEventListener(ev, () => clearTimeout(pressT)));
+  codeInner.addEventListener('contextmenu', e => { const r = e.target.closest('.rij'); if (r && !e.target.closest('.nr')) { e.preventDefault(); clearTimeout(pressT); geblokkeerd = true; openEdit(parseInt(r.dataset.n, 10)); } });
+  codeInner.addEventListener('dblclick', e => { const r = e.target.closest('.rij'); if (r && !e.target.closest('.nr')) openEdit(parseInt(r.dataset.n, 10)); });
+  // ---------- meerdere regels selecteren (lang drukken op het regelnummer) ----------
+  function zetBereikBar() {
+    const bar = $('bereikBar');
+    bar.style.display = bereikAan ? 'flex' : 'none';
+    if (!bereikAan) return;
+    const a = Math.min(bereikA, bereikB), b = Math.max(bereikA, bereikB);
+    $('bereikTxt').textContent = (a === b ? 'Regel ' + a : 'Regels ' + a + '–' + b) + ' (' + (b - a + 1) + ') · tik op een andere regel om het bereik uit te breiden';
+  }
+  function startBereik(n) {
+    if (inlineRij) inlineCommit();
+    sluitEdit();
+    bereikAan = true; bereikA = bereikB = n; zetBereikBar(); renderCode();
+  }
+  function stopBereik() { bereikAan = false; zetBereikBar(); renderCode(); }
+  function bereikTekst() { const a = Math.min(bereikA, bereikB), b = Math.max(bereikA, bereikB); return res.regels.slice(a - 1, b); }
+  async function bereikKopieer(melding) {
+    regelKlem = bereikTekst();
+    try { await navigator.clipboard.writeText(regelKlem.join('\n')); status(regelKlem.length + ' regel(s) ' + melding + ' (ook op het klembord).'); }
+    catch (e) { status(regelKlem.length + ' regel(s) ' + melding + ' (alleen binnen dit programma; Plak werkt hier wel).'); }
+  }
+  $('bereikCopy').addEventListener('click', () => bereikKopieer('gekopieerd'));
+  $('bereikCut').addEventListener('click', async () => { await bereikKopieer('geknipt'); bereikWis(); });
+  function bereikWis() {
+    const a = Math.min(bereikA, bereikB), b = Math.max(bereikA, bereikB), r = res.regels.slice();
+    r.splice(a - 1, b - a + 1); if (!r.length) r.push('');
+    bereikAan = false; zetBereikBar(); pasToe(r, Math.min(a, r.length));
+  }
+  $('bereikDel').addEventListener('click', bereikWis);
+  $('bereikPaste').addEventListener('click', async () => {
+    let tekst = regelKlem.slice();
+    if (!tekst.length) { try { tekst = (await navigator.clipboard.readText()).replace(/\r/g, '').split('\n'); } catch (e) {} }
+    if (!tekst.length || (tekst.length === 1 && !tekst[0])) { status('Niets om te plakken: kopieer of knip eerst regels.'); return; }
+    const b = Math.max(bereikA, bereikB), r = res.regels.slice();
+    r.splice(b, 0, ...tekst); bereikAan = false; zetBereikBar(); pasToe(r, b + 1);
+  });
+  $('bereikX').addEventListener('click', stopBereik);
+  let bereikT = null, sleepB = null, sleepIv = null;
+  const rijOnder = y => { const r = codeEl.getBoundingClientRect(); return Math.max(1, Math.min(res.nLines, Math.floor((y - r.top + codeEl.scrollTop) / ROW) + 1)); };
+  function sleepUpdate() {
+    if (!sleepB || !sleepB.gestart) return;
+    const n = rijOnder(sleepB.y);
+    if (n !== bereikB) { bereikB = n; zetBereikBar(); renderCode(); }
+  }
+  codeInner.addEventListener('pointerdown', e => {
+    geblokkeerd = false;
+    const nr = e.target.closest('.nr'); if (!nr) return;
+    const n = parseInt(nr.parentNode.dataset.n, 10);
+    clearTimeout(bereikT);
+    bereikT = setTimeout(() => { bereikT = null; if (sleepB && !sleepB.gestart) { sleepB.gestart = true; geblokkeerd = true; startBereik(n); } }, 500);
+    sleepB = { n, x: e.clientX, y: e.clientY, y0: e.clientY, gestart: false };
+    try { codeInner.setPointerCapture(e.pointerId); } catch (er) {}
+    clearInterval(sleepIv);
+    sleepIv = setInterval(() => {
+      if (!sleepB || !sleepB.gestart) return;
+      const r = codeEl.getBoundingClientRect();
+      if (sleepB.y < r.top + 36) codeEl.scrollTop -= 14; else if (sleepB.y > r.bottom - 36) codeEl.scrollTop += 14; else return;
+      sleepUpdate();
+    }, 30);
+  });
+  codeInner.addEventListener('pointermove', e => {
+    if (!sleepB) return;
+    sleepB.y = e.clientY;
+    if (!sleepB.gestart && Math.abs(e.clientX - sleepB.x) + Math.abs(e.clientY - sleepB.y0) > 8) {
+      clearTimeout(bereikT); bereikT = null; sleepB.gestart = true; geblokkeerd = true; startBereik(sleepB.n);
+    }
+    sleepUpdate();
+  });
+  const sleepEinde = () => { clearTimeout(bereikT); bereikT = null; clearInterval(sleepIv); sleepB = null; };
+  ['pointerup', 'pointercancel'].forEach(ev => codeInner.addEventListener(ev, sleepEinde));
+  codeInner.addEventListener('contextmenu', e => { const nr = e.target.closest('.nr'); if (nr) { e.preventDefault(); clearTimeout(bereikT); geblokkeerd = true; startBereik(parseInt(nr.parentNode.dataset.n, 10)); } });
+  // ---------- simulatie ----------
+  function startSim() {
+    if (!res) return;
+    const lijst = [];
+    for (let i = 0; i < res.meta.length; i++) {
+      if (selTool >= 0 ? res.meta[i].tool !== selTool : !vis[res.meta[i].tool]) continue;
+      const l = res.meta[i].line; if (lijst[lijst.length - 1] !== l) lijst.push(l);
+    }
+    if (!lijst.length) return;
+    sim.lijst = lijst;
+    let k = lijst.indexOf(selLine); sim.idx = k >= 0 && k < lijst.length - 1 ? k : 0;
+    sim.aan = true; $('sim').textContent = '❚❚ Stop';
+    const tik = () => {
+      if (!sim.aan) return;
+      kiesRegel(sim.lijst[sim.idx], true);
+      if (++sim.idx >= sim.lijst.length) { stopSim(); return; }
+      sim.timer = setTimeout(tik, Math.max(5, 600 / Math.pow(1.5, parseInt($('snel').value, 10))));
+    };
+    tik();
+  }
+  function stopSim() { sim.aan = false; clearTimeout(sim.timer); $('sim').textContent = '▶ Simuleer'; }
+  $('sim').addEventListener('click', () => sim.aan ? stopSim() : startSim());
+
+  // ---------- volledig beeld ----------
+  let volAan = false;
+  function zetMini() {
+    document.querySelectorAll('#mini [data-m="pivot"]').forEach(b => b.classList.toggle('on', pivotModus));
+    document.querySelectorAll('#mini [data-m="pivotwis"]').forEach(b => { b.style.display = pivot ? '' : 'none'; });
+    document.querySelectorAll('#mini [data-m="tools"]').forEach(b => b.classList.toggle('on', $('app').classList.contains('t-tools')));
+    document.querySelectorAll('#mini [data-m="code"]').forEach(b => b.classList.toggle('on', $('app').classList.contains('t-code')));
+    document.querySelectorAll('#mini [data-m="ijl"]').forEach(b => b.classList.toggle('on', $('ijl').checked));
+    document.querySelectorAll('#mini [data-m="gaten"]').forEach(b => b.classList.toggle('on', $('gaten').checked));
+  }
+  function volledig(aan) {
+    volAan = aan;
+    $('app').classList.toggle('full', aan);
+    if (!aan) $('app').classList.remove('t-tools', 't-code');
+    if (aan) {
+      try { const r = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (r && r.catch) r.catch(() => {}); } catch (e) {}
+    } else {
+      try { if (document.fullscreenElement) { const r = document.exitFullscreen(); if (r && r.catch) r.catch(() => {}); } } catch (e) {}
+    }
+    zetMini();
+    setTimeout(() => { resize(); if (res) { fitAlles(); tekenen(); } }, 120);
+  }
+  $('vol').addEventListener('click', () => volledig(!volAan));
+  $('mX').addEventListener('click', () => volledig(false));
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && volAan) volledig(false); });
+  document.querySelectorAll('#mini [data-m]').forEach(b => b.addEventListener('click', () => {
+    const m = b.dataset.m;
+    if (m === 'ijl') { $('ijl').checked = !$('ijl').checked; $('ijl').dispatchEvent(new Event('change')); }
+    else if (m === 'gaten') { $('gaten').checked = !$('gaten').checked; $('gaten').dispatchEvent(new Event('change')); }
+    else if (m === 'tools' || m === 'code') {
+      const k = 't-' + m, app = $('app'), was = app.classList.contains(k);
+      app.classList.remove('t-tools', 't-code'); if (!was) app.classList.add(k);
+      setTimeout(() => {
+        resize();
+        if (m === 'code' && !was && res) {   // code net geopend: naar de gekozen regel/tool springen
+          const n = selLine || (selTool >= 0 ? res.tools[selTool].regel : 0);
+          if (n) codeEl.scrollTop = Math.max(0, (n - 1) * ROW - codeEl.clientHeight / 2);
+        }
+        renderCode(); tekenen();
+      }, 80);
+    }
+    else if (m === 'fit') $('fit').click();
+    else if (m === 'pivot') pivotKies();
+    else if (m === 'pivotwis') pivotWis();
+    else { const sk = m.toLowerCase() === '3d' ? 'iso' : m.toLowerCase(); const el = document.querySelector('[data-stand="' + sk + '"]'); if (el) el.click(); }
+    zetMini();
+  }));
+
+  let toastT = null;
+  function status(t, toon) {
+    $('status').textContent = t;
+    if (volAan && toon) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { el.style.display = 'none'; }, 3500); }
+  }
+
+  // ---------- start ----------
+  new ResizeObserver(() => { resize(); renderCode(); }).observe($('view'));
+  new ResizeObserver(() => renderCode()).observe(codeEl);
+  resize();
+  // ---------- recente bestanden (alleen in deze browser, via IndexedDB) ----------
+  const RECENT_MAX = 8, RECENT_GROOT = 25 * 1024 * 1024;
+  function dbOpen() {
+    return new Promise((ok, fout) => {
+      try {
+        const q = indexedDB.open('ncinsight-recent', 1);
+        q.onupgradeneeded = () => q.result.createObjectStore('f', { keyPath: 'naam' });
+        q.onsuccess = () => ok(q.result); q.onerror = () => fout(q.error);
+      } catch (e) { fout(e); }
+    });
+  }
+  async function recentLijst() {
+    try {
+      const db = await dbOpen();
+      return await new Promise((ok, fout) => { const r = db.transaction('f').objectStore('f').getAll(); r.onsuccess = () => ok(r.result.sort((a, b) => b.tijd - a.tijd)); r.onerror = () => fout(r.error); });
+    } catch (e) { return null; }
+  }
+  async function recentBewaar(naam, tekst) {
+    if (!naam || /\(voorbeeld\)/.test(naam) || tekst.length > RECENT_GROOT) return;
+    try {
+      const db = await dbOpen();
+      const lijst = (await recentLijst()) || [];
+      const tx = db.transaction('f', 'readwrite'), st = tx.objectStore('f');
+      st.put({ naam, tekst, tijd: Date.now(), regels: tekst.split('\n').length });
+      lijst.filter(r => r.naam !== naam).slice(RECENT_MAX - 1).forEach(r => st.delete(r.naam));
+    } catch (e) {}
+  }
+  async function recentWis(naam) {
+    try { const db = await dbOpen(); const st = db.transaction('f', 'readwrite').objectStore('f'); if (naam) st.delete(naam); else st.clear(); } catch (e) {}
+  }
+  async function recentToon() {
+    const el = $('recentLijst'); el.innerHTML = '<div class="rk">Laden…</div>'; el.style.display = 'block';
+    const lijst = await recentLijst();
+    if (lijst === null) { el.innerHTML = '<div class="rk">Recente bestanden kunnen in deze browser niet worden bewaard.</div>'; return; }
+    if (!lijst.length) { el.innerHTML = '<div class="rk">Nog geen recente bestanden. Open of plak een programma, dan komt het hier te staan.</div>'; return; }
+    el.innerHTML = lijst.map((r, i) => `<div class="ri" data-i="${i}"><b>${esc(r.naam)}</b><small>${r.regels} regels · ${new Date(r.tijd).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small><button data-w="${i}" title="Verwijderen">🗑</button></div>`).join('')
+      + '<div class="rk"><button id="recentAlles">Alles wissen</button> Bewaard alleen in deze browser op dit apparaat.</div>';
+    el.querySelectorAll('.ri').forEach(rij => rij.addEventListener('click', ev => {
+      const r = lijst[+rij.dataset.i];
+      if (ev.target.closest('[data-w]')) { recentWis(r.naam).then(recentToon); return; }
+      el.style.display = 'none'; laadTekst(r.tekst, r.naam);
+    }));
+    $('recentAlles').addEventListener('click', () => { recentWis().then(recentToon); });
+  }
+  $('recent').addEventListener('click', ev => { ev.stopPropagation(); if ($('recentLijst').style.display === 'block') $('recentLijst').style.display = 'none'; else recentToon(); });
+  document.addEventListener('click', ev => { if (!ev.target.closest('#recentLijst')) $('recentLijst').style.display = 'none'; });
+  if (typeof VOORBEELD_NC === 'string') laadTekst(VOORBEELD_NC, '0948_1_REV-7_ZAYER.H (voorbeeld)');
+  window.__ncinsight = { laadTekst, get res() { return res; }, kiesTool, kiesRegel, view, tekenen, fitAlles };
+})();
+
+// --- code-venster groter/kleiner slepen ---
+(function () {
+  const g = document.getElementById('codeGrip'), w = document.getElementById('codeWrap'), root = document.documentElement;
+  if (!g) return;
+  let act = false, y0 = 0, h0 = 0;
+  const smal = () => window.innerWidth <= 820 || document.getElementById('app').classList.contains('full');
+  g.addEventListener('pointerdown', e => { act = true; y0 = e.clientY; h0 = w.getBoundingClientRect().height; try { g.setPointerCapture(e.pointerId); } catch (_) {} e.preventDefault(); });
+  g.addEventListener('pointermove', e => {
+    if (!act) return; e.preventDefault();
+    if (smal()) {
+      const full = document.getElementById('app').classList.contains('full');
+      let h = Math.round(h0 + (y0 - e.clientY));
+      h = Math.max(110, Math.min(h, Math.round(window.innerHeight * (full ? 0.85 : 0.9))));
+      root.style.setProperty('--codeH', h + 'px');
+    } else {
+      let b = Math.round(window.innerWidth - e.clientX);
+      b = Math.max(240, Math.min(b, window.innerWidth - 260));
+      root.style.setProperty('--codeW', b + 'px');
+    }
+    window.dispatchEvent(new Event('resize'));
+  });
+  const stop = () => { if (act) { act = false; window.dispatchEvent(new Event('resize')); } };
+  g.addEventListener('pointerup', stop); g.addEventListener('pointercancel', stop);
+})();
+</script>
+<script>if('serviceWorker'in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script></body></html>

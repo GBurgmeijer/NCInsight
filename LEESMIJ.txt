@@ -1,0 +1,11 @@
+NCInsight - Toon baan als app op Android (PWA)
+
+1. Zet alle bestanden in deze map op een eigen webadres met https, bv. gratis:
+   - Netlify Drop (app.netlify.com/drop): sleep de hele map erin, of
+   - GitHub Pages: nieuwe repository, bestanden uploaden, Settings > Pages.
+2. Open dat adres in Chrome op de telefoon.
+3. Menu (drie puntjes) > "App installeren" (of "Toevoegen aan startscherm").
+4. Na de eerste keer openen werkt hij ook zonder internet.
+
+Let op: wie het webadres kent, kan de pagina openen.
+Je NC-bestanden gaan nergens heen, alles blijft in de telefoon.
