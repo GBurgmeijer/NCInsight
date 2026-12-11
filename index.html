@@ -1179,8 +1179,8 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     }
     if (dyaw) {
       const k = opAs;
-      if (Math.abs(M[1][k]) < 0.9 && Math.abs(M[0][k]) > 0.3) {
-        // de draaias leunt zijwaarts op het scherm (bijv. na een rolling van 90°): dan draait slepen gewoon om de verticale schermas
+      if (Math.abs(M[1][k]) < 0.6 || (Math.abs(M[1][k]) < 0.9 && Math.abs(M[0][k]) > 0.3)) {
+        // de draaias staat niet (meer) omhoog op het scherm (bovenaanzicht, of na een rol van 90°): dan draait slepen gewoon om de verticale schermas
         const c = Math.cos(dyaw), sn = Math.sin(dyaw);
         M = [M[0].map((v, i) => c * v - sn * M[2][i]), M[1], M[0].map((v, i) => sn * v + c * M[2][i])];
       } else {
