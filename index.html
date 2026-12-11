@@ -125,14 +125,25 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  #bar button{padding:6px 9px}
  #status{white-space:normal}
 }
+.tool .dia{margin-left:auto;padding:1px 7px;border:1px solid #3d4c6c;border-radius:10px;font-size:11px;color:#9fb0d0}.tool .dia.leeg{color:#ffd24d;border-color:#8a6f1d}
+#diaDlg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;align-items:center;justify-content:center}
+#diaDlg.aan{display:flex}
+#diaDlg .box{background:#1b2030;border:1px solid #3d4c6c;border-radius:8px;padding:16px;min-width:260px;max-width:90vw}
+#diaDlg .tt{font-weight:600;margin-bottom:10px;word-break:break-word}
+#diaDlg input{width:100%;box-sizing:border-box;font:inherit;font-size:18px;padding:8px;background:#0f121a;color:#fff;border:1px solid #3d4c6c;border-radius:4px}
+#diaDlg .kn{display:flex;gap:8px;margin-top:12px;justify-content:flex-end}
+#diaDlg button{background:#2d3a52;color:#e6e9f2;border:1px solid #3d4c6c;padding:8px 12px;border-radius:4px;font:inherit}
+#diaDlg button.ok{background:#1f9d55;border-color:#2fbf6c}
 </style><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#171a22"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"></head>
-<body><div id="app">
+<body><div id="diaDlg"><div class="box"><div class="tt" id="diaTt"></div><input id="diaIn" type="text" inputmode="decimal" autocomplete="off" placeholder="Diameter in mm"><div class="kn"><button id="diaWis">Wissen</button><button id="diaNee">Annuleer</button><button id="diaOk" class="ok">Opslaan</button></div></div></div>
+<div id="app">
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
   <span id="bestand">geen bestand</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
+  <label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Baanbreedte</label>
   <label title="Laat de kanteling (B) van de zijvlakken de andere kant op draaien, zoals in NCInsight"><input type="checkbox" id="keer"> Zijvlakken keren</label>
   <button data-stand="iso">3D</button><button data-stand="boven">Boven</button><button data-stand="voor">Voor</button><button data-stand="rechts">Rechts</button>
   <span class="kantel" title="Beeld 90° kantelen om het nulpunt"><button data-kantel="l">◀90°</button><button data-kantel="r">90°▶</button><button data-kantel="o">▲90°</button><button data-kantel="n">▼90°</button><button data-kantel="tl">↺90°</button><button data-kantel="tr">↻90°</button></span>
@@ -145,7 +156,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="main">
   <div id="tools"></div>
   <div id="view"><canvas id="cv"></canvas><div id="info"></div><div id="recentLijst"></div><div id="toast"></div>
-   <div id="mini"><button id="mX" title="Volledig beeld sluiten">✕</button><button data-m="tools">Tools</button><button data-m="code">Code</button><button data-m="ijl">Ijl</button><button data-m="gaten">Gaten</button><button data-m="3D">3D</button><button data-m="boven">Boven</button><button data-m="voor">Voor</button><button data-m="rechts">Rechts</button><button data-m="fit">⤢</button><button data-m="pivot">⌖</button><button data-m="pivotwis" style="display:none">⌖✕</button></div>
+   <div id="mini"><button id="mX" title="Volledig beeld sluiten">✕</button><button data-m="tools">Tools</button><button data-m="code">Code</button><button data-m="ijl">Ijl</button><button data-m="gaten">Gaten</button><button data-m="swath">Breed</button><button data-m="3D">3D</button><button data-m="boven">Boven</button><button data-m="voor">Voor</button><button data-m="rechts">Rechts</button><button data-m="fit">⤢</button><button data-m="pivot">⌖</button><button data-m="pivotwis" style="display:none">⌖✕</button></div>
    <div id="leeg"><div><div style="font-size:18px;margin-bottom:8px">NCInsight – Toon baan</div>Sleep een NC-bestand (Heidenhain, Siemens, Fanuc, Okuma of ISO) hierheen,<br>of kies “Bestand openen” / “Tekst plakken”.<br><small>Het bestand blijft in je browser; er wordt niets verstuurd.</small></div></div>
   </div>
   <div id="codeWrap"><div id="codeGrip" title="Sleep om groter/kleiner te maken"><i></i></div><div id="codeKop">NC-code <span style="color:#667">· lang drukken of dubbelklik = regel aanpassen · sleep over de nummers = meerdere regels</span>
@@ -996,6 +1007,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     res = NCParser.parseNC(tekst);
     toolKleur = res.tools.map((t, i) => kleurVoor(i));
     vis = res.tools.map(() => true);
+    res.tools.forEach(t => { const o = diaOv[diaSleutel(t)]; if (o > 0) { t.diameter = o; t.diaHand = true; } });
     gatMap = new Map();
     // gaten op dezelfde hartlijn (zelfde x/y-positie, ook als de bovenkant of diepte verschilt) horen bij elkaar
     const cl = new Map();
@@ -1078,10 +1090,39 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   });
 
   // ---------- toollijst ----------
+  // handmatig ingevulde tooldiameters: alleen in deze browser bewaard, per toolnummer + naam
+  let diaOv = {};
+  try { diaOv = JSON.parse(localStorage.getItem('ncinsight-dia') || '{}') || {}; } catch (e) { diaOv = {}; }
+  function diaSleutel(t) { return t.nr + '|' + String(t.naam || '').toUpperCase().trim(); }
+  let diaTool = -1;
+  function diaOpen(i) {
+    diaTool = i; const t = res.tools[i];
+    $('diaTt').textContent = 'Diameter van T' + t.nr + (t.naam ? ' ' + t.naam : '') + ' (mm)';
+    $('diaIn').value = t.diameter > 0 ? t.diameter : '';
+    $('diaDlg').classList.add('aan'); setTimeout(() => { $('diaIn').focus(); $('diaIn').select(); }, 50);
+  }
+  function diaSluit() { $('diaDlg').classList.remove('aan'); diaTool = -1; }
+  function diaZet(w) {
+    if (diaTool < 0) return;
+    const sl = diaSleutel(res.tools[diaTool]);
+    if (w > 0) diaOv[sl] = w; else delete diaOv[sl];
+    try { localStorage.setItem('ncinsight-dia', JSON.stringify(diaOv)); } catch (e) {}
+    res.tools.forEach(t => {
+      if (diaSleutel(t) !== sl) return;
+      if (w > 0) { t.diameter = w; t.diaHand = true; } else { t.diaHand = false; t.diameter = NCParser.diameterUitTekst(t.naam || '') || 0; }
+    });
+    diaSluit(); bouwToolLijst(); tekenen();
+  }
+  $('diaOk').addEventListener('click', () => { const w = parseFloat(String($('diaIn').value).replace(',', '.')); if (w > 0) diaZet(w); else diaSluit(); });
+  $('diaWis').addEventListener('click', () => diaZet(0));
+  $('diaNee').addEventListener('click', diaSluit);
+  $('diaIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('diaOk').click(); else if (e.key === 'Escape') diaSluit(); });
+  $('diaDlg').addEventListener('click', e => { if (e.target === $('diaDlg')) diaSluit(); });
+
   function toolLabel(t) {
     let s = 'T' + t.nr + (t.naam ? ' ' + t.naam : '');
     if (t.herhaling > 1) s += ` (${t.herhaling}e)`;
-    s += t.diameter > 0 ? '  Ø' + t.diameter : '  Ø?';
+    s += t.diameter > 0 ? '  Ø' + t.diameter + (t.diaHand ? '*' : '') : '  Ø?';
     return s;
   }
   function bouwToolLijst() {
@@ -1092,6 +1133,12 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       d.innerHTML = `<span class="dot" style="${aan ? 'background:' + kleur : 'border:2px solid ' + kleur}"></span><span class="tn"></span>`;
       d.querySelector('.tn').textContent = tekst;
       d.addEventListener('click', () => kiesTool(idx));
+      if (idx >= 0) {
+        const b = document.createElement('span'), tt = res.tools[idx];
+        b.className = 'dia' + (tt.diameter > 0 ? '' : ' leeg'); b.textContent = tt.diameter > 0 ? 'Ø ✎' : 'Ø?'; b.title = 'Diameter invullen of aanpassen';
+        b.addEventListener('click', e => { e.stopPropagation(); diaOpen(idx); });
+        d.appendChild(b);
+      }
       d.querySelector('.dot').addEventListener('click', e => { e.stopPropagation(); bolKlik(); });
       el.appendChild(d);
     };
@@ -1281,6 +1328,25 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       }
       ctx.setLineDash([]);
     };
+    // baanbreedte: dikke doorschijnende lijn met de breedte van de tooldiameter (benadering van wat de tool wegfreest)
+    if ($('swath').checked) {
+      for (let t = 0; t < aantal; t++) {
+        const tl = res.tools[t];
+        if (!vis[t] || !(tl.diameter > 0) || (selTool >= 0 && t !== selTool)) continue;
+        ctx.beginPath();
+        for (let i = tl.segStart; i < tl.segEnd; i++) {
+          const m = res.meta[i];
+          if ((m.flags & 1) || !secOk(m)) continue;
+          projectie(s[i*6], s[i*6+1], s[i*6+2], p0); projectie(s[i*6+3], s[i*6+4], s[i*6+5], p1);
+          ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]);
+        }
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.lineWidth = Math.max(1, tl.diameter * view.scale);
+        ctx.strokeStyle = hsl(toolKleur[t], selTool === t ? 0.28 : 0.16);
+        ctx.stroke();
+        ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+      }
+    }
     for (let t = 0; t < aantal; t++) if (vis[t] && t !== selTool) doeTool(t, selTool >= 0 ? 1 : 0);
     if (selTool >= 0 && vis[selTool]) doeTool(selTool, 2);
     const alle = selTool < 0;
@@ -1304,6 +1370,24 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
           ctx.strokeStyle = 'rgba(10,14,24,0.85)'; ctx.lineWidth = lw0 + 2.5; ctx.stroke();
           if (opLicht) { ctx.fillStyle = hsl(toolKleur[g.tool], 0.25); ctx.fill(); }
           ctx.strokeStyle = gedimd ? hsl(toolKleur[g.tool], 0.85) : kl0; ctx.lineWidth = gedimd ? 1.6 : lw0; ctx.shadowBlur = sb; ctx.stroke();
+        }
+        const gd = res.tools[g.tool].diameter;
+        if ($('swath').checked && gd > 0 && g.bx !== undefined) {
+          // gatrand op ware grootte, loodrecht op de boorrichting
+          let ux = g.bx - g.x, uy = g.by - g.y, uz = g.bzm - g.z; const L = Math.hypot(ux, uy, uz);
+          if (L > 1e-6) {
+            ux /= L; uy /= L; uz /= L;
+            const ax = Math.abs(ux) < 0.8 ? [1, 0, 0] : [0, 1, 0];
+            let v1 = [uy * ax[2] - uz * ax[1], uz * ax[0] - ux * ax[2], ux * ax[1] - uy * ax[0]]; const l1 = Math.hypot(...v1); v1 = v1.map(c => c / l1);
+            const v2 = [uy * v1[2] - uz * v1[1], uz * v1[0] - ux * v1[2], ux * v1[1] - uy * v1[0]];
+            const r = gd / 2; ctx.beginPath();
+            for (let k = 0; k <= 36; k++) {
+              const a2 = k / 36 * 6.2832, c = Math.cos(a2) * r, sn = Math.sin(a2) * r;
+              projectie(g.x + c * v1[0] + sn * v2[0], g.y + c * v1[1] + sn * v2[1], g.z + c * v1[2] + sn * v2[2], p1);
+              if (k) ctx.lineTo(p1[0], p1[1]); else ctx.moveTo(p1[0], p1[1]);
+            }
+            ctx.stroke();
+          }
         }
         if (g.bx !== undefined) {
           projectie(g.bx, g.by, g.bzm, p1);
@@ -1698,7 +1782,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   $('fit').addEventListener('click', () => { fitAlles(); tekenen(); });
   try { $('keer').checked = localStorage.getItem('ncinsight-keer') === '1'; } catch (e) {}
   $('keer').addEventListener('change', () => { try { localStorage.setItem('ncinsight-keer', $('keer').checked ? '1' : '0'); } catch (e) {} if (res) laadTekst(res.regels.join('\n'), bestandsnaam, true); });
-  ['ijl', 'gaten'].forEach(id => $(id).addEventListener('change', () => { hover = -1; tekenen(); }));
+  ['ijl', 'gaten', 'swath'].forEach(id => $(id).addEventListener('change', () => { hover = -1; tekenen(); }));
 
   // ---------- code ----------
   function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
@@ -2084,6 +2168,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     document.querySelectorAll('#mini [data-m="code"]').forEach(b => b.classList.toggle('on', $('app').classList.contains('t-code')));
     document.querySelectorAll('#mini [data-m="ijl"]').forEach(b => b.classList.toggle('on', $('ijl').checked));
     document.querySelectorAll('#mini [data-m="gaten"]').forEach(b => b.classList.toggle('on', $('gaten').checked));
+    document.querySelectorAll('#mini [data-m="swath"]').forEach(b => b.classList.toggle('on', $('swath').checked));
   }
   function volledig(aan) {
     volAan = aan;
@@ -2104,6 +2189,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     const m = b.dataset.m;
     if (m === 'ijl') { $('ijl').checked = !$('ijl').checked; $('ijl').dispatchEvent(new Event('change')); }
     else if (m === 'gaten') { $('gaten').checked = !$('gaten').checked; $('gaten').dispatchEvent(new Event('change')); }
+    else if (m === 'swath') { $('swath').checked = !$('swath').checked; $('swath').dispatchEvent(new Event('change')); }
     else if (m === 'tools' || m === 'code') {
       const k = 't-' + m, app = $('app'), was = app.classList.contains(k);
       app.classList.remove('t-tools', 't-code'); if (!was) app.classList.add(k);
