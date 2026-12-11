@@ -1293,11 +1293,11 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
         projectie(g.x, g.y, g.z, p0);
         const isRep = reps.has(g.i);
         const opLicht = selTool >= 0 && g.tool === selTool, gedimd = selTool >= 0 && !opLicht;
-        ctx.strokeStyle = hsl(toolKleur[g.tool], gedimd ? 0.18 : 1);
-        ctx.lineWidth = opLicht ? 2.2 : gedimd ? 0.9 : 1.2;
+        ctx.strokeStyle = hsl(toolKleur[g.tool], gedimd ? 0.5 : 1);
+        ctx.lineWidth = opLicht ? 2.2 : gedimd ? 1.2 : 1.2;
         if (opLicht) { ctx.shadowColor = hsl(toolKleur[g.tool], 1); ctx.shadowBlur = 10; }
         if (isRep) {
-          ctx.beginPath(); ctx.arc(p0[0], p0[1], opLicht ? 5.5 : 3.5, 0, 6.2832);
+          ctx.beginPath(); ctx.arc(p0[0], p0[1], opLicht ? 5.5 : 4, 0, 6.2832);
           if (opLicht) { ctx.fillStyle = hsl(toolKleur[g.tool], 0.25); ctx.fill(); }
           ctx.stroke();
         }
