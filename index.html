@@ -135,6 +135,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <label title="Laat de kanteling (B) van de zijvlakken de andere kant op draaien, zoals in NCInsight"><input type="checkbox" id="keer"> Zijvlakken keren</label>
   <button data-stand="iso">3D</button><button data-stand="boven">Boven</button><button data-stand="voor">Voor</button><button data-stand="rechts">Rechts</button>
+  <span class="kantel" title="Beeld 90° kantelen om het nulpunt"><button data-kantel="l">◀90°</button><button data-kantel="r">90°▶</button><button data-kantel="o">▲90°</button><button data-kantel="n">▼90°</button><button data-kantel="tl">↺90°</button><button data-kantel="tr">↻90°</button></span>
   <button id="fit">Alles in beeld</button><button id="pivot">⌖ Draaipunt kiezen</button>
   <button id="tTools" class="gr on">☰ Tools</button><button id="tCode" class="gr on">{ } Code</button><button id="vol">⛶ Volledig beeld</button><button id="sim">▶ Simuleer</button><label>snelheid <input type="range" id="snel" min="1" max="12" value="5"></label>
   <span class="sp"></span>
@@ -969,7 +970,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   let selLine = 0;
   let hover = -1;                 // segmentindex onder de muis
   let mouse = { x: 0, y: 0 };
-  const view = { yaw: -30 * Math.PI / 180, pitch: 28 * Math.PI / 180, scale: 1, ox: 0, oy: 0, cx: 0, cy: 0, cz: 0 };
+  const view = { yaw: -30 * Math.PI / 180, pitch: 28 * Math.PI / 180, roll: 0, scale: 1, ox: 0, oy: 0, cx: 0, cy: 0, cz: 0 };
   let W = 0, H = 0, dpr = 1;
   let toolKleur = [];
   let pivot = null;               // draaipunt in wereldcoördinaten (null = midden van de baan)
@@ -1139,16 +1140,23 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     const cy = Math.cos(view.yaw), sy = Math.sin(view.yaw), cp = Math.cos(view.pitch), sp = Math.sin(view.pitch);
     x -= view.cx; y -= view.cy; z -= view.cz;
     const x1 = cy * x - sy * y, y1 = sy * x + cy * y;
-    out[0] = W / 2 + view.ox + x1 * view.scale;
-    out[1] = H / 2 + view.oy - (z * cp + y1 * sp) * view.scale;
+    const px_ = x1 * view.scale, py_ = -(z * cp + y1 * sp) * view.scale;
+    if (view.roll) { const cr = Math.cos(view.roll), sr = Math.sin(view.roll); out[0] = W / 2 + view.ox + px_ * cr - py_ * sr; out[1] = H / 2 + view.oy + px_ * sr + py_ * cr; }
+    else { out[0] = W / 2 + view.ox + px_; out[1] = H / 2 + view.oy + py_; }
     out[2] = y1 * cp - z * sp;
   }
   // draaien met een vast draaipunt: de plek van het draaipunt op het scherm blijft staan
-  function draai(dyaw, dpitch) {
-    const pv = pivot || [view.cx, view.cy, view.cz], a = [0, 0, 0], b = [0, 0, 0];
+  function draai(dyaw, dpitch, pvVast, droll) {
+    const pv = pvVast || pivot || [view.cx, view.cy, view.cz], a = [0, 0, 0], b = [0, 0, 0];
     projectie(pv[0], pv[1], pv[2], a);
+    if (droll) view.roll = Math.round((view.roll + droll) / (Math.PI / 2)) * (Math.PI / 2);
+    if (view.roll) {   // sleep-richting volgt het gedraaide beeld
+      const cr = Math.cos(-view.roll), sr = Math.sin(-view.roll), ny = dyaw * cr - dpitch * sr, np = dyaw * sr + dpitch * cr;
+      dyaw = ny; dpitch = np;
+    }
     if (Math.cos(view.pitch) < 0) dyaw = -dyaw;   // ondersteboven: horizontaal slepen moet nog steeds dezelfde kant op draaien
     view.yaw += dyaw; view.pitch += dpitch;
+    view.roll = ((view.roll % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
     const T = 2 * Math.PI; view.yaw = ((view.yaw % T) + T) % T; if (view.yaw > Math.PI) view.yaw -= T; view.pitch = ((view.pitch % T) + T) % T; if (view.pitch > Math.PI) view.pitch -= T;
     projectie(pv[0], pv[1], pv[2], b);
     view.ox += a[0] - b[0]; view.oy += a[1] - b[1];
@@ -1286,6 +1294,12 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       ctx.moveTo(p0[0] - 10, p0[1]); ctx.lineTo(p0[0] + 10, p0[1]); ctx.moveTo(p0[0], p0[1] - 10); ctx.lineTo(p0[0], p0[1] + 10); ctx.stroke();
       ctx.beginPath(); ctx.arc(p0[0], p0[1], 6, 0, 6.2832); ctx.stroke();
     }
+    // nulpunt van de machine (0,0,0)
+    projectie(0, 0, 0, p0);
+    ctx.strokeStyle = '#ffd24a'; ctx.fillStyle = '#ffd24a'; ctx.lineWidth = 1.5; ctx.beginPath();
+    ctx.moveTo(p0[0] - 9, p0[1]); ctx.lineTo(p0[0] + 9, p0[1]); ctx.moveTo(p0[0], p0[1] - 9); ctx.lineTo(p0[0], p0[1] + 9); ctx.stroke();
+    ctx.beginPath(); ctx.arc(p0[0], p0[1], 4, 0, 6.2832); ctx.stroke();
+    ctx.font = '11px sans-serif'; ctx.fillText('Nulpunt', p0[0] + 8, p0[1] - 7);
     // assen
     const o = [0, 0, 0], ax = [[1, 0, 0, '#e55', 'X'], [0, 1, 0, '#5d5', 'Y'], [0, 0, 1, '#58f', 'Z']];
     const sv = view.scale; view.scale = 1; const cx0 = view.cx, cy0 = view.cy, cz0 = view.cz, ox0 = view.ox, oy0 = view.oy;
@@ -1598,7 +1612,15 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   const stand = { boven: [0, 90], voor: [0, 0], rechts: [-90, 0], iso: [-30, 28] };
   document.querySelectorAll('[data-stand]').forEach(b => b.addEventListener('click', () => {
     const s = stand[b.dataset.stand];
-    view.yaw = s[0] * Math.PI / 180; view.pitch = s[1] * Math.PI / 180; fitAlles(); tekenen();
+    view.yaw = s[0] * Math.PI / 180; view.pitch = s[1] * Math.PI / 180; view.roll = 0; fitAlles(); tekenen();
+  }));
+  // 90°-stappen om het nulpunt (0,0,0) van de machine; het nulpunt blijft op dezelfde plek op het scherm staan
+  const Q = Math.PI / 2;
+  const STAP = { l: [Q, 0, 0], r: [-Q, 0, 0], o: [0, Q, 0], n: [0, -Q, 0], tl: [0, 0, -Q], tr: [0, 0, Q] };
+  document.querySelectorAll('[data-kantel]').forEach(b => b.addEventListener('click', () => {
+    const k = STAP[b.dataset.kantel];
+    draai(k[0], k[1], [0, 0, 0], k[2]);
+    tekenen();
   }));
   $('fit').addEventListener('click', () => { fitAlles(); tekenen(); });
   try { $('keer').checked = localStorage.getItem('ncinsight-keer') === '1'; } catch (e) {}
