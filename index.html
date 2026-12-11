@@ -1207,25 +1207,38 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   }
   function fitAlles() {
     if (!res) return;
-    const s = res.segs; let n = 0;
-    let mn = [1e12, 1e12, 1e12], mx = [-1e12, -1e12, -1e12];
+    const s = res.segs; let n = 0, nk = 0;
+    const nieuw = () => [[1e12, 1e12, 1e12], [-1e12, -1e12, -1e12]];
+    const vol = nieuw(), kern = nieuw();   // vol = alles wat getekend wordt, kern = alleen echte bewerkingen (zonder ijlgang)
+    const voeg = (b, x, y, z) => { const p = [x, y, z]; for (let a = 0; a < 3; a++) { if (p[a] < b[0][a]) b[0][a] = p[a]; if (p[a] > b[1][a]) b[1][a] = p[a]; } };
+    const ijlAan = $('ijl').checked;
     for (let i = 0; i < res.meta.length; i++) {
-      if (!vis[res.meta[i].tool] || !secOk(res.meta[i])) continue;
-      for (let k = 0; k < 6; k++) { const a = k % 3, v = s[i * 6 + k]; if (v < mn[a]) mn[a] = v; if (v > mx[a]) mx[a] = v; }
-      n++;
+      const m = res.meta[i];
+      if (!vis[m.tool] || !secOk(m)) continue;
+      const ijl = (m.flags & 1) !== 0;
+      if (ijl && !ijlAan) continue;
+      for (let k = 0; k < 6; k += 3) { voeg(vol, s[i*6+k], s[i*6+k+1], s[i*6+k+2]); if (!ijl) voeg(kern, s[i*6+k], s[i*6+k+1], s[i*6+k+2]); }
+      n++; if (!ijl) nk++;
     }
-    if (!n) { mn = [-100, -100, -100]; mx = [100, 100, 100]; }
-    view.cx = (mn[0] + mx[0]) / 2; view.cy = (mn[1] + mx[1]) / 2; view.cz = (mn[2] + mx[2]) / 2;
+    for (const g of res.gaten) if (vis[g.tool]) { voeg(vol, g.x, g.y, g.z); voeg(kern, g.x, g.y, g.z); nk++; n++; }
+    if (!n) { vol[0] = [-100, -100, -100]; vol[1] = [100, 100, 100]; }
+    const kb = nk ? kern : vol;
+    // draaipunt = midden van de echte bewerkingen, zodat verre ijlgangpunten het beeld niet laten zwaaien
+    view.cx = (kb[0][0] + kb[1][0]) / 2; view.cy = (kb[0][1] + kb[1][1]) / 2; view.cz = (kb[0][2] + kb[1][2]) / 2;
     view.ox = view.oy = 0; pivot = null; zetPivotKnop();
-    // schaal: alle hoekpunten van de bounding box projecteren
+    // schaal: alle hoekpunten van de bounding box projecteren; ijlgang mag buiten beeld vallen als hij ver weg ligt
     view.scale = 1;
-    let minX = 1e12, maxX = -1e12, minY = 1e12, maxY = -1e12; const o = [0, 0, 0];
-    for (const x of [mn[0], mx[0]]) for (const y of [mn[1], mx[1]]) for (const z of [mn[2], mx[2]]) {
-      projectie(x, y, z, o);
-      minX = Math.min(minX, o[0]); maxX = Math.max(maxX, o[0]); minY = Math.min(minY, o[1]); maxY = Math.max(maxY, o[1]);
-    }
-    const bw = Math.max(1, maxX - minX), bh = Math.max(1, maxY - minY);
-    view.scale = Math.min((W * 0.88) / bw, (H * 0.88) / bh);
+    const kader = b => {
+      let m = [1, 1]; const o = [0, 0, 0];
+      for (const x of [b[0][0], b[1][0]]) for (const y of [b[0][1], b[1][1]]) for (const z of [b[0][2], b[1][2]]) {
+        projectie(x, y, z, o); m[0] = Math.max(m[0], Math.abs(o[0] - W / 2)); m[1] = Math.max(m[1], Math.abs(o[1] - H / 2));
+      }
+      return Math.min((W * 0.44) / m[0], (H * 0.44) / m[1]);
+    };
+    view.scale = kader(kb);
+    // past alles (inclusief ijlgang) niet kleiner dan 55% van die schaal? Dan alles tonen, anders alleen de bewerkingen
+    const sv = kader(vol);
+    if (sv >= view.scale * 0.55) view.scale = Math.min(view.scale, sv); else view.scale = Math.min(view.scale, Math.max(sv, view.scale * 0.55));
     if (!isFinite(view.scale) || view.scale <= 0) view.scale = 0.2;
   }
 
