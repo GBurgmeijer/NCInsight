@@ -1453,8 +1453,9 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     const rep = new Map();
     res.gaten.forEach((g, i) => {
       if (!vis[g.tool]) return;
-      const h = rep.get(g.k);
-      if (h === undefined || (g.tool === selTool && res.gaten[h].tool !== selTool)) rep.set(g.k, i);
+      const sl = g.k + '@' + Math.round(g.x * 2) + '|' + Math.round(g.y * 2) + '|' + Math.round(g.z * 2);   // per aanboorpunt (ook aan de andere kant op dezelfde hartlijn)
+      const h = rep.get(sl);
+      if (h === undefined || (g.tool === selTool && res.gaten[h].tool !== selTool)) rep.set(sl, i);
     });
     return new Set(rep.values());
   }
