@@ -133,6 +133,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   <span id="bestand">geen bestand</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
+  <label title="Laat de kanteling (B) van de zijvlakken de andere kant op draaien, zoals in NCInsight"><input type="checkbox" id="keer"> Zijvlakken keren</label>
   <button data-stand="iso">3D</button><button data-stand="boven">Boven</button><button data-stand="voor">Voor</button><button data-stand="rechts">Rechts</button>
   <button id="fit">Alles in beeld</button><button id="pivot">⌖ Draaipunt kiezen</button>
   <button id="tTools" class="gr on">☰ Tools</button><button id="tCode" class="gr on">{ } Code</button><button id="vol">⛶ Volledig beeld</button><button id="sim">▶ Simuleer</button><label>snelheid <input type="range" id="snel" min="1" max="12" value="5"></label>
@@ -586,6 +587,9 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     let vertKop = false;   // Siemens: wissel met M6 = verticale kop, werkt altijd van boven (CYCLE800-vlak telt dan niet mee)
     // draaikop: ROTH(hoek) = C (om Z), ROTU(hoek) = B (kanteling); horizontale kop (M66) staat standaard op B90
     let kopAan = false, kopC = 0, kopB = null, kopNul = [0,0,0], horizKop = false, kopNaam = '';
+    let keerNu = false;
+    const Ide = M => M.every((r, i) => r.every((v, j) => Math.abs(v - (i === j ? 1 : 0)) < 0.0001));
+    const frameGedraaid = () => !Ide(frameM) || Math.abs(frameZ) > 0.001;
     function berekenFrame() {
       let pM = planeM, pN = planeNul;
       if (vertKop) { pM = I3(); pN = [0,0,0]; }
@@ -596,10 +600,18 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       // zoals NCInsight: bij een gekantelde haakse kop (ROT/AROT) heeft de Z-draaiing van AROT geen effect
       let fM = frameM;
       if (kopAan && !vertKop && Math.abs(frameZ) > 0.001 && Math.abs(mul(pM, frameM)[2][2]) < 0.9999) fM = mul(frameM, rot(2, -frameZ));
-      const Mt = mul(pM, mul(fM, g68M));
+      let Mt = mul(pM, mul(fM, g68M));
+      // "Zijvlakken keren" zoals NCInsight: Rz(180)*M*Rz(180) (B draait de andere kant op) en het
+      // vlaknulpunt (ROTH/ROTU, CYCLE800) met omgekeerd teken. Niet bij ROT/AROT of Heidenhain.
+      keerNu = false;
+      if (KEER && !vertKop && !frameGedraaid() && !Ide(Mt) && Math.abs(Mt[2][2]) < 0.9999) {
+        keerNu = true;
+        Mt = Mt.map((rij, i) => rij.map((v, j) => (i === 2 ? 1 : -1) * (j === 2 ? 1 : -1) * v));
+      }
       const inner = mv(fM, mv(g68M, [shift[0]-g68c[0], shift[1]-g68c[1], shift[2]-g68c[2]]).map((v, k) => v + g68c[k]));
       const b = mv(pM, [trans[0]+inner[0], trans[1]+inner[1], trans[2]+inner[2]]);
-      B.M = Mt; B.nul = [pN[0]+b[0], pN[1]+b[1], pN[2]+b[2]];
+      const sg = keerNu ? -1 : 1;
+      B.M = Mt; B.nul = [sg*pN[0]+b[0], sg*pN[1]+b[1], sg*pN[2]+b[2]];
     }
     function zetFrame(label, regel) {
       berekenFrame();
@@ -806,6 +818,19 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
           }
           zetFrame(g68Naam, regel); overslaanAssen = true;
         }
+        else if (v === 469 || v === 468) {
+          if (v === 468) { planeM = I3(); planeNul = [0,0,0]; planeNaam = ''; }
+          else {
+            const som = (L) => { const mm = new RegExp('(?:^|[^A-Z])' + L + '\\s*([-+]?[\\d.]+(?:\\s*[-+]\\s*[\\d.]+)*)', 'i').exec(schoon); if (!mm) return 0; let t = 0; for (const p of mm[1].replace(/\s+/g, '').match(/[-+]?[\d.]+/g)) t += parseFloat(p); return t; };
+            const q = Math.round(som('Q')) || 313;
+            const a = [Math.floor(q / 100), Math.floor(q / 10) % 10, q % 10].map(x => (x >= 1 && x <= 3) ? x - 1 : 2);
+            const h = [som('I'), som('J'), som('K')];
+            planeM = mul(rot(a[0], h[0]), mul(rot(a[1], h[1]), rot(a[2], h[2])));
+            planeNul = B.machine(som('X'), som('Y'), som('Z'));
+            planeNaam = 'G469 I' + fmt(h[0]) + ' J' + fmt(h[1]) + ' K' + fmt(h[2]);
+          }
+          zetFrame(planeNaam || 'G468', regel); overslaanAssen = true;
+        }
         else if (v === 68.2) {
           const ih = I !== null ? I : 0, jh = J !== null ? J : 0, kh = K !== null ? K : 0;
           planeM = mul(rot(2, ih), mul(rot(0, jh), rot(2, kh)));
@@ -900,6 +925,8 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     return h > 0 && h > iso;
   }
 
+  let KEER = false;
+  function zetKeer(v) { KEER = !!v; }
   function parseNC(text) {
     const regels = text.split('\n').map(l => l.replace(/\r$/, ''));
     const res = isHeidenhain(regels) ? bouwHeidenhain(regels) : bouwIso(regels, bepaalIsoDialect(regels));
@@ -907,7 +934,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     return res;
   }
 
-  const api = { parseNC, diameterUitTekst };
+  const api = { parseNC, diameterUitTekst, zetKeer };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NCParser = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -949,6 +976,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     if (!behoud) { origTekst = tekst; bestandsnaam = naam || 'programma.h'; gewijzigd = false; }
     if (!behoud && naam) recentBewaar(naam, tekst);
     const bew = behoud ? bewaarStaat() : null;
+    NCParser.zetKeer($('keer').checked);
     res = NCParser.parseNC(tekst);
     toolKleur = res.tools.map((t, i) => kleurVoor(i));
     vis = res.tools.map(() => true);
@@ -1558,6 +1586,8 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     view.yaw = s[0] * Math.PI / 180; view.pitch = s[1] * Math.PI / 180; fitAlles(); tekenen();
   }));
   $('fit').addEventListener('click', () => { fitAlles(); tekenen(); });
+  try { $('keer').checked = localStorage.getItem('ncinsight-keer') === '1'; } catch (e) {}
+  $('keer').addEventListener('change', () => { try { localStorage.setItem('ncinsight-keer', $('keer').checked ? '1' : '0'); } catch (e) {} if (res) laadTekst(res.regels.join('\n'), bestandsnaam, true); });
   ['ijl', 'gaten'].forEach(id => $(id).addEventListener('change', () => { hover = -1; tekenen(); }));
 
   // ---------- code ----------
