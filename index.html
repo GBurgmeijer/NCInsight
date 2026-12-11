@@ -143,7 +143,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   <span id="bestand">geen bestand</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
-  <label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Baanbreedte</label>
+  <label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
   <label title="Laat de kanteling (B) van de zijvlakken de andere kant op draaien, zoals in NCInsight"><input type="checkbox" id="keer"> Zijvlakken keren</label>
   <button data-stand="iso">3D</button><button data-stand="boven">Boven</button><button data-stand="voor">Voor</button><button data-stand="rechts">Rechts</button>
   <span class="kantel" title="Beeld 90° kantelen om het nulpunt"><button data-kantel="l">◀90°</button><button data-kantel="r">90°▶</button><button data-kantel="o">▲90°</button><button data-kantel="n">▼90°</button><button data-kantel="tl">↺90°</button><button data-kantel="tr">↻90°</button></span>
@@ -156,7 +156,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="main">
   <div id="tools"></div>
   <div id="view"><canvas id="cv"></canvas><div id="info"></div><div id="recentLijst"></div><div id="toast"></div>
-   <div id="mini"><button id="mX" title="Volledig beeld sluiten">✕</button><button data-m="tools">Tools</button><button data-m="code">Code</button><button data-m="ijl">Ijl</button><button data-m="gaten">Gaten</button><button data-m="swath">Breed</button><button data-m="3D">3D</button><button data-m="boven">Boven</button><button data-m="voor">Voor</button><button data-m="rechts">Rechts</button><button data-m="fit">⤢</button><button data-m="pivot">⌖</button><button data-m="pivotwis" style="display:none">⌖✕</button></div>
+   <div id="mini"><button id="mX" title="Volledig beeld sluiten">✕</button><button data-m="tools">Tools</button><button data-m="code">Code</button><button data-m="ijl">Ijl</button><button data-m="gaten">Gaten</button><button data-m="swath" title="Freesbaan tonen (breedte van de tool)">Freesbaan</button><button data-m="3D">3D</button><button data-m="boven">Boven</button><button data-m="voor">Voor</button><button data-m="rechts">Rechts</button><button data-m="fit">⤢</button><button data-m="pivot">⌖</button><button data-m="pivotwis" style="display:none">⌖✕</button></div>
    <div id="leeg"><div><div style="font-size:18px;margin-bottom:8px">NCInsight – Toon baan</div>Sleep een NC-bestand (Heidenhain, Siemens, Fanuc, Okuma of ISO) hierheen,<br>of kies “Bestand openen” / “Tekst plakken”.<br><small>Het bestand blijft in je browser; er wordt niets verstuurd.</small></div></div>
   </div>
   <div id="codeWrap"><div id="codeGrip" title="Sleep om groter/kleiner te maken"><i></i></div><div id="codeKop">NC-code <span style="color:#667">· lang drukken of dubbelklik = regel aanpassen · sleep over de nummers = meerdere regels</span>
