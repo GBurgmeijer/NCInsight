@@ -1795,7 +1795,11 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   $('fit').addEventListener('click', () => { fitAlles(); tekenen(); });
   try { $('keer').checked = localStorage.getItem('ncinsight-keer') === '1'; } catch (e) {}
   $('keer').addEventListener('change', () => { try { localStorage.setItem('ncinsight-keer', $('keer').checked ? '1' : '0'); } catch (e) {} if (res) laadTekst(res.regels.join('\n'), bestandsnaam, true); });
-  ['ijl', 'gaten', 'swath'].forEach(id => $(id).addEventListener('change', () => { hover = -1; tekenen(); }));
+  // stand van de vinkjes onthouden (alleen in deze browser)
+  ['ijl', 'gaten', 'swath'].forEach(id => {
+    try { const v = localStorage.getItem('ncinsight-' + id); if (v === '1' || v === '0') $(id).checked = v === '1'; } catch (e) {}
+    $(id).addEventListener('change', () => { try { localStorage.setItem('ncinsight-' + id, $(id).checked ? '1' : '0'); } catch (e) {} hover = -1; tekenen(); });
+  });
 
   // ---------- code ----------
   function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
