@@ -1268,14 +1268,16 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
         }
         if (rap) {
           ctx.setLineDash([3, 5]);
-          ctx.lineWidth = dim ? 0.7 : sel ? 1.2 : 0.8;
-          ctx.strokeStyle = dim ? hsl(kl, 0.1) : `hsla(${kl[0]},${kl[1]}%,${sel ? 70 : 62}%,${sel ? 0.6 : 0.3})`;
+          ctx.lineWidth = dim ? 0.6 : sel ? 1.6 : 0.8;
+          ctx.strokeStyle = dim ? hsl(kl, 0.06) : `hsla(${kl[0]},${kl[1]}%,${sel ? 75 : 62}%,${sel ? 0.8 : 0.3})`;
         } else {
           ctx.setLineDash([]);
-          ctx.lineWidth = dim ? 1.0 : sel ? 3.2 : 1.5;
-          ctx.strokeStyle = dim ? hsl(kl, 0.35) : hsl(kl, sel ? 1 : 0.85);
+          ctx.lineWidth = dim ? 0.9 : sel ? 3.4 : 1.5;
+          ctx.strokeStyle = dim ? hsl(kl, 0.2) : hsl(kl, sel ? 1 : 0.85);
         }
+        if (sel) { ctx.shadowColor = hsl(kl, 1); ctx.shadowBlur = 12; }
         ctx.stroke();
+        ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
       }
       ctx.setLineDash([]);
     };
@@ -1290,13 +1292,20 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
         if (!vis[g.tool]) continue;
         projectie(g.x, g.y, g.z, p0);
         const isRep = reps.has(g.i);
-        ctx.strokeStyle = hsl(toolKleur[g.tool], (selTool < 0 || g.tool === selTool) ? 1 : 0.35);
-        ctx.lineWidth = 1.2;
-        if (isRep) { ctx.beginPath(); ctx.arc(p0[0], p0[1], 3.5, 0, 6.2832); ctx.stroke(); }
+        const opLicht = selTool >= 0 && g.tool === selTool, gedimd = selTool >= 0 && !opLicht;
+        ctx.strokeStyle = hsl(toolKleur[g.tool], gedimd ? 0.18 : 1);
+        ctx.lineWidth = opLicht ? 2.2 : gedimd ? 0.9 : 1.2;
+        if (opLicht) { ctx.shadowColor = hsl(toolKleur[g.tool], 1); ctx.shadowBlur = 10; }
+        if (isRep) {
+          ctx.beginPath(); ctx.arc(p0[0], p0[1], opLicht ? 5.5 : 3.5, 0, 6.2832);
+          if (opLicht) { ctx.fillStyle = hsl(toolKleur[g.tool], 0.25); ctx.fill(); }
+          ctx.stroke();
+        }
         if (g.bx !== undefined) {
           projectie(g.bx, g.by, g.bzm, p1);
           ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke();
         }
+        ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
         if ((gatMap.get(g.k) || []).length > 1 && isRep && (g.tool === selTool || (selGat >= 0 && res.gaten[selGat].k === g.k))) {
           ctx.fillStyle = '#ffd9f4'; ctx.font = '10px sans-serif'; ctx.fillText('×' + gatMap.get(g.k).length, p0[0] + 5, p0[1] - 4);
         }
