@@ -1179,10 +1179,16 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     }
     if (dyaw) {
       const k = opAs;
-      const th = (M[1][k] > 0 ? -1 : 1) * dyaw, c = Math.cos(th), sn = Math.sin(th);
-      // M' = M · R_k(th)  (rechtsdraaiend om wereldas k)
-      const i1 = (k + 1) % 3, i2 = (k + 2) % 3;
-      M = M.map(r => { const n = r.slice(); n[i1] = r[i1] * c + r[i2] * sn; n[i2] = -r[i1] * sn + r[i2] * c; return n; });
+      if (Math.abs(M[1][k]) < 0.9 && Math.abs(M[0][k]) > 0.3) {
+        // de draaias leunt zijwaarts op het scherm (bijv. na een rolling van 90°): dan draait slepen gewoon om de verticale schermas
+        const c = Math.cos(dyaw), sn = Math.sin(dyaw);
+        M = [M[0].map((v, i) => c * v - sn * M[2][i]), M[1], M[0].map((v, i) => sn * v + c * M[2][i])];
+      } else {
+        const th = (M[1][k] > 0 ? -1 : 1) * dyaw, c = Math.cos(th), sn = Math.sin(th);
+        // M' = M · R_k(th)  (rechtsdraaiend om wereldas k)
+        const i1 = (k + 1) % 3, i2 = (k + 2) % 3;
+        M = M.map(r => { const n = r.slice(); n[i1] = r[i1] * c + r[i2] * sn; n[i2] = -r[i1] * sn + r[i2] * c; return n; });
+      }
     }
     if (dpitch) {
       const c = Math.cos(dpitch), sn = Math.sin(dpitch);
