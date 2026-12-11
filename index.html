@@ -1059,10 +1059,12 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     if (behoud) { bouwToolLijst(); bouwVlakChips(); }
     status(`${res.dialect} · ${res.nLines} regels · ${res.tools.length} tools · ${res.segs.length / 6 | 0} bewegingen · ${res.gaten.length} gaten · ${(performance.now() - t0) | 0} ms` +
       (res.onbekend ? ` · ${res.onbekend} regels met Q-parameters niet getekend` : ''));
+    // oude melding altijd eerst weghalen (nieuw bestand, of regel aangepast en nu goed)
+    { const el0 = $('toast'); clearTimeout(toastT); el0.style.display = 'none'; }
     if (!behoud && res.waarschuwingen && res.waarschuwingen.length) {
       const w = res.waarschuwingen, el = $('toast');
-      el.textContent = '⚠ Fout in de code: ' + w.slice(0, 3).map(x => 'regel ' + x.regel + ': ' + x.tekst).join(' · ') + (w.length > 3 ? ' · +' + (w.length - 3) + ' meer' : '') + ' (toch gelezen alsof het haakje er staat)';
-      el.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { el.style.display = 'none'; }, 12000);
+      el.textContent = '⚠ Fout in de code: ' + w.slice(0, 3).map(x => 'regel ' + x.regel + ': ' + x.tekst).join(' · ') + (w.length > 3 ? ' · +' + (w.length - 3) + ' meer' : '') + (w.some(x => /haakje/.test(x.tekst)) ? ' (toch gelezen alsof het haakje er staat)' : '');
+      el.style.display = 'block'; toastT = setTimeout(() => { el.style.display = 'none'; }, 12000);
     }
   }
 
