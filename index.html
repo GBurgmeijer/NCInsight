@@ -188,12 +188,16 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 
   function diameterUitTekst(tekst) {
     if (!tekst) return 0;
-    const re = /(?<![A-Za-z0-9])D(\d+(?:[.,]\d+)?)(?![A-Za-z0-9])/g;
     let m;
+    const mo = /[Ø⌀∅ø]\s*(\d+(?:[.,]\d+)?)/.exec(tekst);
+    if (mo) { const v = parseFloat(mo[1].replace(',', '.')); if (v >= 0.5 && v <= 400) return v; }
+    const re = /(?<![A-Za-z0-9])D(\d+(?:[.,]\d+)?)(?![A-WYZa-z0-9])/g;
     while ((m = re.exec(tekst))) {
       const v = parseFloat(m[1].replace(',', '.'));
       if (v >= 0.5 && v <= 400) return v;
     }
+    const mt = /(?<![A-Za-z0-9])M{1,2}\s?(\d+(?:[.,]\d+)?)(?![A-Za-z0-9])/.exec(tekst);   // draadtap M12 of MM10 = ca. 12 / 10 mm
+    if (mt) { const v = parseFloat(mt[1].replace(',', '.')); if (v >= 1 && v <= 80) return v; }
     const t = tekst.trim().replace(/^\s*T?\d+\s*[=:]?\s*/i, '');
     const re2 = /(?<![A-Za-z0-9.,])(\d+(?:[.,]\d+)?)/g;
     while ((m = re2.exec(t))) {
@@ -304,7 +308,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 
   // ---------- Heidenhain ----------
   const reTool = /^\s*(?:\d+\s+)?TOOL\s+CALL\s+(\d+)/i;
-  const reStarTool = /^\s*(?:\d+\s+)?\*\s*-?\s*TOOL\s+(\d+)\s*-\s*(.*)$/i;
+  const reStarTool = /^\s*(?:\d+\s+)?\*\s*-?\s*(?:TOOL\s+|T\s*)(\d+)\s*[-:=]?\s*(.*)$/i;
   const reStar = /^\s*(?:\d+\s+)?\*/;
   const reKw = /^\s*([A-Za-z]+)/;
   const reAxis = /(?<![A-Z])(I?)([XYZ])\s*([-+]?(?:\d+\.?\d*|\.\d+))/gi;
@@ -382,6 +386,13 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
         let naam = '';
         if (sterLaatst && sterLaatst.nr === nr) naam = sterLaatst.naam;
         else if (sterNaam[nr]) naam = sterNaam[nr];
+        if (!naam) {   // geen commentaar ervoor: kijk de eerstvolgende regels na (* - T5 NAAM of ; commentaar)
+          for (let j = i + 1; j < Math.min(regels.length, i + 6) && !naam; j++) {
+            const sm2 = reStarTool.exec(regels[j]);
+            if (sm2 && parseInt(sm2[1], 10) === nr) naam = sm2[2].trim().replace(/\s+/g, ' ');
+          }
+        }
+        if (!naam && comment && diameterUitTekst(comment) > 0) naam = comment;   // ; FREES D12 op dezelfde regel
         if (naam) sterNaam[nr] = naam;
         B.nieuweTool(nr, naam, regel);
         resetCur();
