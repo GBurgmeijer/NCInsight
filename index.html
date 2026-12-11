@@ -1334,6 +1334,14 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       projectie(s[b*6+3], s[b*6+4], s[b*6+5], p1);
       ctx.fillStyle = '#ffe14d'; ctx.beginPath(); ctx.arc(p1[0], p1[1], 5, 0, 6.2832); ctx.fill();
       if (sim.aan) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p1[0], p1[1], 9, 0, 6.2832); ctx.stroke(); }
+      // gaten van de geselecteerde regel boven de gele lijn, anders verdwijnt de cirkel eronder
+      if ($('gaten').checked) for (const g of res.gaten) {
+        if (g.line !== selLine || !vis[g.tool]) continue;
+        projectie(g.x, g.y, g.z, p0);
+        ctx.beginPath(); ctx.arc(p0[0], p0[1], 7, 0, 6.2832);
+        ctx.fillStyle = 'rgba(10,14,24,0.85)'; ctx.fill();
+        ctx.strokeStyle = hsl(toolKleur[g.tool], 1); ctx.lineWidth = 2.4; ctx.stroke();
+      }
     }
     // hover
     if (hover >= 0) {
