@@ -414,7 +414,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
               const k = hm[1].toUpperCase();
               if (k === 'A') a = w; else if (k === 'B') b = w; else c = w;
             }
-            if (gev && Math.abs(a) + Math.abs(b) + Math.abs(c) > 1e-6) {
+            if (gev) {
               B.M = mul(rot(1, b), mul(rot(2, c), rot(0, a)));
               B.nul = [0,0,0];
               if (B.sec) { B.sec.M = B.M; B.sec.detail = cm[2].trim(); }
