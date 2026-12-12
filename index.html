@@ -153,7 +153,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 19:37</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 19:50</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -1351,6 +1351,16 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     if ((m.flags & 1) && !$('ijl').checked) return false;
     return true;
   }
+  // wisselstop: tijdelijk uitzoomen zodat het laatste punt van de vorige tool én de wisselpositie in beeld zijn
+  function zoomWissel(pnt) {
+    const pts = pnt.filter(Boolean); if (pts.length < 2) return;
+    sim.viewVoor = Object.assign({}, view);
+    const mid = [0, 1, 2].map(a => (Math.min(...pts.map(p => p[a])) + Math.max(...pts.map(p => p[a]))) / 2);
+    view.cx = mid[0]; view.cy = mid[1]; view.cz = mid[2]; view.ox = view.oy = 0;
+    const o = [0, 0, 0]; let sc = view.scale; view.scale = 1;
+    let mx = 1, my = 1; for (const p of pts) { projectie(p[0], p[1], p[2], o); mx = Math.max(mx, Math.abs(o[0] - W / 2)); my = Math.max(my, Math.abs(o[1] - H / 2)); }
+    view.scale = Math.min(sc, (W * 0.4) / mx, (H * 0.4) / my);
+  }
   function fitAlles() {
     if (!res) return;
     const s = res.segs; let n = 0, nk = 0;
@@ -1535,10 +1545,10 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       }
       ctx.stroke();
       projectie(ep[0], ep[1], ep[2], p1);
-      ctx.fillStyle = '#ffe14d'; ctx.beginPath(); ctx.arc(p1[0], p1[1], 5, 0, 6.2832); ctx.fill();
+      if (!(sim.wisPunt && sim.wisPunt.p)) { ctx.fillStyle = '#ffe14d'; ctx.beginPath(); ctx.arc(p1[0], p1[1], 5, 0, 6.2832); ctx.fill(); }
       // freescirkel op het eind van de regel: ware diameter, verschoven door radiuscompensatie (G41/RL links, G42/RR rechts)
       { const m = res.meta[b], tl = res.tools[m.tool], M = res.secties[m.sec].M;
-        if (tl && tl.diameter > 0 && M) {
+        if (tl && tl.diameter > 0 && M && !(sim.wisPunt && sim.wisPunt.p)) {
           let ax = [M[0][2], M[1][2], M[2][2]]; const al = Math.hypot(ax[0], ax[1], ax[2]) || 1; ax = ax.map(v => v / al);
           const richt = (i) => { const v = [s[i*6+3]-s[i*6], s[i*6+4]-s[i*6+1], s[i*6+5]-s[i*6+2]], dot = v[0]*ax[0]+v[1]*ax[1]+v[2]*ax[2];
             const w = [v[0]-dot*ax[0], v[1]-dot*ax[1], v[2]-dot*ax[2]], wl = Math.hypot(w[0], w[1], w[2]); return wl > 1e-6 ? w.map(q => q / wl) : null; };
@@ -1581,7 +1591,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
           if (Math.abs(c[0]-cp[0])+Math.abs(c[1]-cp[1])+Math.abs(c[2]-cp[2]) > 1e-6) { projectie(c[0], c[1], c[2], p0); projectie(cp[0], cp[1], cp[2], p1); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke(); ctx.beginPath(); ctx.arc(p0[0], p0[1], 2.5, 0, 6.2832); ctx.fillStyle = '#ffb04d'; ctx.fill(); }
         } }
 
-      if (sim.aan) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p1[0], p1[1], 9, 0, 6.2832); ctx.stroke(); }
+      if (sim.aan && !(sim.wisPunt && sim.wisPunt.p)) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p1[0], p1[1], 9, 0, 6.2832); ctx.stroke(); }
       // gaten van de geselecteerde regel boven de gele lijn, anders verdwijnt de cirkel eronder
       if ($('gaten').checked) for (const g of res.gaten) {
         if (g.line !== selLine || !vis[g.tool]) continue;
@@ -1614,9 +1624,11 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       ctx.moveTo(p0[0] - 10, p0[1]); ctx.lineTo(p0[0] + 10, p0[1]); ctx.moveTo(p0[0], p0[1] - 10); ctx.lineTo(p0[0], p0[1] + 10); ctx.stroke();
       ctx.beginPath(); ctx.arc(p0[0], p0[1], 6, 0, 6.2832); ctx.stroke();
     }
-    if (sim.wisPunt && sim.wisPunt.p && !sim.aan) {   // simulatie staat stil op de wisselpositie: de volgende tool staat hier klaar
+    if (sim.wisPunt && sim.wisPunt.p) {   // toolwissel in de simulatie: de frees rijdt naar de wisselpositie en staat daar klaar voor de volgende tool
       const wp = sim.wisPunt, tl = res.tools[wp.tool], M = wp.sec && wp.sec.M;
-      projectie(wp.p[0], wp.p[1], wp.p[2], p0);
+      const van = wp.van, tt = wp.t === undefined ? 1 : wp.t;
+      const bp = van ? [van[0] + (wp.p[0] - van[0]) * tt, van[1] + (wp.p[1] - van[1]) * tt, van[2] + (wp.p[2] - van[2]) * tt] : wp.p;
+      projectie(wp.p[0], wp.p[1], wp.p[2], p0);   // p0 = wisselpositie (voor label / pijl)
       ctx.strokeStyle = '#ffb04d'; ctx.fillStyle = 'rgba(255,176,77,0.18)'; ctx.lineWidth = 2;
       if (tl && tl.diameter > 0 && M) {
         let ax = [M[0][2], M[1][2], M[2][2]]; const al = Math.hypot(ax[0], ax[1], ax[2]) || 1; ax = ax.map(v => v / al);
@@ -1624,11 +1636,18 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
         let u = [ax[1]*ref[2]-ax[2]*ref[1], ax[2]*ref[0]-ax[0]*ref[2], ax[0]*ref[1]-ax[1]*ref[0]]; const ul = Math.hypot(u[0], u[1], u[2]); u = u.map(q => q / ul);
         const vv = [ax[1]*u[2]-ax[2]*u[1], ax[2]*u[0]-ax[0]*u[2], ax[0]*u[1]-ax[1]*u[0]];
         ctx.beginPath();
-        for (let k = 0; k <= 48; k++) { const a2 = k / 48 * 6.2832, co = Math.cos(a2), si = Math.sin(a2); projectie(wp.p[0]+r*(u[0]*co+vv[0]*si), wp.p[1]+r*(u[1]*co+vv[1]*si), wp.p[2]+r*(u[2]*co+vv[2]*si), p1); if (k) ctx.lineTo(p1[0], p1[1]); else ctx.moveTo(p1[0], p1[1]); }
+        for (let k = 0; k <= 48; k++) { const a2 = k / 48 * 6.2832, co = Math.cos(a2), si = Math.sin(a2); projectie(bp[0]+r*(u[0]*co+vv[0]*si), bp[1]+r*(u[1]*co+vv[1]*si), bp[2]+r*(u[2]*co+vv[2]*si), p1); if (k) ctx.lineTo(p1[0], p1[1]); else ctx.moveTo(p1[0], p1[1]); }
         ctx.fill(); ctx.stroke();
       }
-      ctx.beginPath(); ctx.arc(p0[0], p0[1], 9, 0, 6.2832); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.fillStyle = '#ffb04d'; ctx.font = '12px sans-serif'; ctx.fillText('wissel', p0[0] + 12, p0[1] - 10);
+      // streeplijn vanaf het laatste punt van de vorige tool naar de wisselpositie
+      if (van) { projectie(van[0], van[1], van[2], p1); ctx.save(); ctx.setLineDash([7, 5]); ctx.strokeStyle = 'rgba(255,176,77,0.85)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p0[0], p0[1]); ctx.stroke(); ctx.restore(); }
+      { const pb = [0, 0, 0]; projectie(bp[0], bp[1], bp[2], pb);   // het gele bolletje: rijdt naar de wisselpositie en stopt daar
+        ctx.fillStyle = '#ffe14d'; ctx.beginPath(); ctx.arc(pb[0], pb[1], 5, 0, 6.2832); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(pb[0], pb[1], 9, 0, 6.2832); ctx.stroke(); }
+      const mg = 26, buiten = p0[0] < mg || p0[0] > W - mg || p0[1] < mg || p0[1] > H - mg;
+      if (!buiten) {
+        ctx.fillStyle = '#ffb04d'; ctx.font = '12px sans-serif'; if (p0[0] > W - 70) { ctx.textAlign = 'right'; ctx.fillText('wissel', p0[0] - 12, p0[1] - 10); ctx.textAlign = 'left'; } else ctx.fillText('wissel', p0[0] + 12, p0[1] - 10);
+      }
     }
     // coördinatenstelsel (nulpunt + assen) van het vlak waar de gekozen regel in zit; zonder keuze: machine (0,0,0)
     const stelsel = (() => {
@@ -2374,7 +2393,8 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     let k = lijst.indexOf(selLine); sim.idx = k >= 0 && k < lijst.length - 1 ? k : 0;
     if (sim.wisPunt && sim.wisPunt.idx < lijst.length) sim.idx = sim.wisPunt.idx;   // na een wisselstop: verder met de volgende tool
     if (!sim.snelGezet) { $('snel').value = 1; sim.snelGezet = true; }   // alleen de eerste keer op de laagste snelheid; daarna blijft de gekozen stand staan
-    sim.wisPunt = null;
+    if (sim.wisPunt && sim.viewVoor) Object.assign(view, sim.viewVoor);
+    sim.viewVoor = null; sim.wisPunt = null;
     { const l0 = sim.lijst[sim.idx]; sim.vorigeTool = res.eerste.has(l0) ? toolGrp[res.meta[res.eerste.get(l0)].tool] : null; }
     sim.aan = true; sim.modus = true; $('sim').textContent = '❚❚ Stop'; zetMini();
     const tik = () => {
@@ -2389,6 +2409,17 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
           sim.deel = { n: vorige, t: 1 }; kiesRegel(vorige, true, null, null, true);
           sim.wisPunt = { tool: ti, idx: nieuweIdx, p: wissel && sc ? [sc.nul[0] + wissel.x, sc.nul[1] + wissel.y, sc.nul[2] + wissel.z] : null, sec: sc };
           $('simTool').textContent = toolLabel(res.tools[ti]);
+          if (sim.wisPunt.p) {   // het bolletje rijdt van het laatste punt naar de wisselpositie en stopt daar
+            const bl = res.laatste.get(vorige);
+            if (bl !== undefined) sim.wisPunt.van = [res.segs[bl*6+3], res.segs[bl*6+4], res.segs[bl*6+5]];
+            sim.wisPunt.t = sim.wisPunt.van ? 0 : 1;
+            const stap = () => {
+              if (!sim.aan || !sim.wisPunt) return;
+              sim.wisPunt.t = Math.min(1, sim.wisPunt.t + 0.06); tekenen();
+              if (sim.wisPunt.t < 1) sim.timer = setTimeout(stap, 30); else stopSim();
+            };
+            stap(); return;
+          }
           stopSim(); tekenen(); return;
         }
         sim.vorigeTool = g;
@@ -2460,7 +2491,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     else if (m === 'gaten') { $('gaten').checked = !$('gaten').checked; $('gaten').dispatchEvent(new Event('change')); }
     else if (m === 'm1') { sim.m1 = !sim.m1; try { localStorage.setItem('ncinsight-m1', sim.m1 ? '1' : '0'); } catch (e) {} zetMini(); }
     else if (m === 'wissel') wisOpen();
-    else if (m === 'simsluit') { stopSim(); sim.modus = false; sim.deel = null; zetMini(); if (res) tekenen(); }
+    else if (m === 'simsluit') { if (sim.viewVoor) { Object.assign(view, sim.viewVoor); sim.viewVoor = null; } stopSim(); sim.modus = false; sim.deel = null; zetMini(); if (res) tekenen(); }
     else if (m === 'sim') { if (res) $('sim').click(); }
     else if (m === 'keer') { $('keer').checked = !$('keer').checked; $('keer').dispatchEvent(new Event('change')); }
     else if (m === 'swath') { $('swath').checked = !$('swath').checked; $('swath').dispatchEvent(new Event('change')); }
