@@ -153,7 +153,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 20:07</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 20:12</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -2383,6 +2383,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   $('snelMi').addEventListener('click', ev => ev.stopPropagation());
   function startSim() {
     if (!res) return;
+    if (selTool >= 0) { const sl = selLine; kiesTool(-1); selLine = sl; renderCode(); }   // gekozen tool = startpunt; daarna loopt de simulatie door het hele programma (niet alleen de gekozen tool, die vaak meermaals voorkomt)
     const lijst = [];
     for (let i = 0; i < res.meta.length; i++) {
       if (selTool >= 0 ? !inSel(res.meta[i].tool) : !vis[res.meta[i].tool]) continue;
