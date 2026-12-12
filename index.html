@@ -153,7 +153,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 20:24</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 20:31</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -875,7 +875,9 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
         if (siemens) { const haakWissel = !!pendingTool.haak, nieuwVert = !haakWissel && (wisselM === 6 || (zonderM6 && wisselM === -1)); vertKop = nieuwVert; horizKop = wisselM === 66; kopAan = horizKop; kopC = 0; kopB = null; kopNul = [0,0,0];
           // een toolwissel zet alle verdraaiingen terug (vlak/CYCLE800, ROT/AROT, G68); daarna komt altijd weer ROTH/ROTU of CYCLE800
           planeM = I3(); planeNul = [0,0,0]; planeNaam = ''; frameM = I3(); frameNaam = ''; frameZ = 0; g68M = I3(); g68c = [0,0,0]; g68Naam = '';
-          berekenFrame(); }
+          berekenFrame();
+          if (WISSEL) { B.lastMach = [B.nul[0] + WISSEL.x, B.nul[1] + WISSEL.y, B.nul[2] + WISSEL.z]; berekenFrame(); }   // na de wissel staat de machine op de wisselpositie: niet-geprogrammeerde assen komen daarvandaan
+        }
         if (pendingTool.naam) B.tool.diameter = diameterUitTekst(pendingTool.naam);
         naamOpen = !pendingTool.naam; pendingTool = null; cyc = null; mcall = null; msgNieuw = false; if (siemens) laatsteCommentaar = '';
       }
