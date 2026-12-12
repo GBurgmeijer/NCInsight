@@ -141,7 +141,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 13:09</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 13:17</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -1476,14 +1476,25 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     }
     // geselecteerde regel
     if (selLine && res.eerste.has(selLine)) {
-      const a = res.eerste.get(selLine), b = res.laatste.get(selLine);
+      const a = res.eerste.get(selLine); let b = res.laatste.get(selLine);
+      let ep = [s[b*6+3], s[b*6+4], s[b*6+5]], deel = false;
+      if (sim.aan && sim.deel && sim.deel.n === selLine && sim.deel.t < 1) {   // simulatie: de regel stukje voor stukje opbouwen
+        let L = 0; for (let i = a; i <= b; i++) L += Math.hypot(s[i*6+3]-s[i*6], s[i*6+4]-s[i*6+1], s[i*6+5]-s[i*6+2]);
+        let rest = L * sim.deel.t;
+        for (let i = a; i <= b; i++) {
+          const sl = Math.hypot(s[i*6+3]-s[i*6], s[i*6+4]-s[i*6+1], s[i*6+5]-s[i*6+2]);
+          if (rest <= sl || i === b) { const f = sl > 0 ? Math.min(1, rest / sl) : 1; b = i; ep = [s[i*6]+(s[i*6+3]-s[i*6])*f, s[i*6+1]+(s[i*6+4]-s[i*6+1])*f, s[i*6+2]+(s[i*6+5]-s[i*6+2])*f]; deel = true; break; }
+          rest -= sl;
+        }
+      }
       ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 3.4; ctx.beginPath();
       for (let i = a; i <= b; i++) {
-        projectie(s[i*6], s[i*6+1], s[i*6+2], p0); projectie(s[i*6+3], s[i*6+4], s[i*6+5], p1);
+        projectie(s[i*6], s[i*6+1], s[i*6+2], p0);
+        if (i === b) projectie(ep[0], ep[1], ep[2], p1); else projectie(s[i*6+3], s[i*6+4], s[i*6+5], p1);
         ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]);
       }
       ctx.stroke();
-      projectie(s[b*6+3], s[b*6+4], s[b*6+5], p1);
+      projectie(ep[0], ep[1], ep[2], p1);
       ctx.fillStyle = '#ffe14d'; ctx.beginPath(); ctx.arc(p1[0], p1[1], 5, 0, 6.2832); ctx.fill();
       // freescirkel op het eind van de regel: ware diameter, verschoven door radiuscompensatie (G41/RL links, G42/RR rechts)
       { const m = res.meta[b], tl = res.tools[m.tool], M = res.secties[m.sec].M;
@@ -1496,11 +1507,11 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
           for (let i = b; i >= 0 && i >= b - 40; i--) { if (res.meta[i].sec !== m.sec) break; d1 = richt(i); if (d1) break; }
           const aanloop = a === 0 || res.meta[a - 1].sec !== m.sec || !res.meta[a - 1].comp;   // eerste blok met compensatie: alleen de volgende beweging telt
           for (let i = b + 1; i < res.meta.length && i <= b + 40; i++) { const mi = res.meta[i]; if (mi.sec !== m.sec || !mi.comp || (mi.flags & 1)) break; d2 = richt(i); if (d2) break; }
-          const r = tl.diameter / 2, cp = [s[b*6+3], s[b*6+4], s[b*6+5]], sg = m.comp === 1 ? 1 : -1;
+          const r = tl.diameter / 2, cp = ep, sg = m.comp === 1 ? 1 : -1;
           const nrm = d => { const lk = [ax[1]*d[2]-ax[2]*d[1], ax[2]*d[0]-ax[0]*d[2], ax[0]*d[1]-ax[1]*d[0]]; return lk.map(q => sg * q); };
           let c = cp.slice();
           if (m.comp) {
-            const n1 = d1 && !aanloop ? nrm(d1) : null, n2 = d2 ? nrm(d2) : null;
+            const n1 = d1 && (!aanloop || deel) ? nrm(d1) : null, n2 = d2 && !deel ? nrm(d2) : null;
             let o = null;
             if (n1 && n2) { const dp = n1[0]*n2[0]+n1[1]*n2[1]+n1[2]*n2[2]; o = dp > -0.6 ? n1.map((q, k) => (q + n2[k]) / (1 + dp)) : n2; }   // hoek: snijpunt van de twee offsetlijnen
             else o = n2 || n1 || (d1 ? nrm(d1) : null);
@@ -2291,13 +2302,28 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     sim.aan = true; $('sim').textContent = '❚❚ Stop'; zetMini();
     const tik = () => {
       if (!sim.aan) return;
-      kiesRegel(sim.lijst[sim.idx], true, null, null, true);
+      const l = sim.lijst[sim.idx];
+      if (!sim.sub) {   // nieuwe regel: lange banen in stukjes opdelen zodat de frees over de baan beweegt
+        sim.sub = 1; sim.N = 1;
+        if (res.eerste.has(l)) {
+          const a = res.eerste.get(l), b = res.laatste.get(l), s = res.segs, p = [0, 0, 0], q = [0, 0, 0]; let px = 0;
+          for (let i = a; i <= b; i++) { projectie(s[i*6], s[i*6+1], s[i*6+2], p); projectie(s[i*6+3], s[i*6+4], s[i*6+5], q); px += Math.hypot(q[0]-p[0], q[1]-p[1]); }
+          sim.N = px > 30 ? Math.min(40, Math.ceil(px / 10)) : 1;
+        }
+      }
+      const t = sim.sub / sim.N;
+      sim.deel = { n: l, t };
+      if (sim.sub === 1) kiesRegel(l, true, null, null, true); else tekenen();
+      const vertraging = Math.max(5, 600 / Math.pow(1.5, parseInt($('snel').value, 10)));
+      if (sim.sub < sim.N) { sim.sub++; sim.timer = setTimeout(tik, Math.max(16, vertraging / sim.N * 1.5)); return; }
+      sim.sub = 0;
       if (++sim.idx >= sim.lijst.length) { stopSim(); return; }
-      sim.timer = setTimeout(tik, Math.max(5, 600 / Math.pow(1.5, parseInt($('snel').value, 10))));
+      sim.timer = setTimeout(tik, vertraging);
     };
+    sim.sub = 0;
     tik();
   }
-  function stopSim() { sim.aan = false; clearTimeout(sim.timer); $('sim').textContent = '▶ Simuleer'; zetMini(); }
+  function stopSim() { sim.aan = false; sim.sub = 0; sim.deel = null; clearTimeout(sim.timer); if (res) tekenen(); $('sim').textContent = '▶ Simuleer'; zetMini(); }
   $('sim').addEventListener('click', () => sim.aan ? stopSim() : startSim());
 
   // ---------- volledig beeld ----------
