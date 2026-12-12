@@ -140,7 +140,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 09:32</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 09:37</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -1375,15 +1375,15 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
         const isRep = reps.has(g.i);
         const opLicht = selTool >= 0 && g.tool === selTool, gedimd = selTool >= 0 && !opLicht;
         const zacht = selTool < 0;   // geen tool gekozen: gaten wat minder nadrukkelijk
-        ctx.strokeStyle = hsl(toolKleur[g.tool], gedimd ? 0.4 : zacht ? 0.7 : 1);
-        ctx.lineWidth = opLicht ? 3 : zacht ? 1 : 1.2;
+        ctx.strokeStyle = hsl(toolKleur[g.tool], gedimd ? 0.4 : zacht ? 0.42 : 1);
+        ctx.lineWidth = opLicht ? 3 : zacht ? 0.9 : 1.2;
         if (opLicht) { ctx.shadowColor = hsl(toolKleur[g.tool], 1); ctx.shadowBlur = 16; }
         if (isRep) {
-          const rr = opLicht ? 9 : gedimd ? 4.5 : 5, kl0 = ctx.strokeStyle, lw0 = ctx.lineWidth, sb = ctx.shadowBlur;
+          const rr = opLicht ? 9 : gedimd ? 4.5 : 4, kl0 = ctx.strokeStyle, lw0 = ctx.lineWidth, sb = ctx.shadowBlur;
           ctx.beginPath(); ctx.arc(p0[0], p0[1], rr, 0, 6.2832);
           // donkere rand eronder, zodat de cirkel boven de drukke lijnen blijft opvallen
-          ctx.shadowBlur = 0; ctx.fillStyle = zacht ? 'rgba(10,14,24,0.35)' : 'rgba(10,14,24,0.55)'; ctx.fill();
-          ctx.strokeStyle = zacht ? 'rgba(10,14,24,0.6)' : 'rgba(10,14,24,0.85)'; ctx.lineWidth = lw0 + (zacht ? 1.5 : 2.5); ctx.stroke();
+          ctx.shadowBlur = 0; ctx.fillStyle = zacht ? 'rgba(10,14,24,0.25)' : 'rgba(10,14,24,0.55)'; ctx.fill();
+          if (!zacht) { ctx.strokeStyle = 'rgba(10,14,24,0.85)'; ctx.lineWidth = lw0 + 2.5; ctx.stroke(); }
           if (opLicht) { ctx.fillStyle = hsl(toolKleur[g.tool], 0.35); ctx.fill(); }
           ctx.strokeStyle = gedimd ? hsl(toolKleur[g.tool], 0.55) : kl0; ctx.lineWidth = gedimd ? 1.2 : lw0; ctx.shadowBlur = sb; ctx.stroke();
           if (opLicht) {   // dun wit randje: de gekozen cirkels springen eruit
