@@ -141,7 +141,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 12:01</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 12:09</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -1921,7 +1921,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     if (geblokkeerd) { geblokkeerd = false; return; }
     if (bereikAan) { bereikB = parseInt(r.dataset.n, 10); zetBereikBar(); renderCode(); return; }
     if (r === inlineRij) return;            // al in bewerking: laat de browser de cursor/selectie afhandelen
-    kiesRegel(parseInt(r.dataset.n, 10), false);
+    kiesRegel(parseInt(r.dataset.n, 10), false, null, null, true);
   });
   function scrollNaarRegel(n) {
     const y = (n - 1) * ROW, top = codeEl.scrollTop, h = codeEl.clientHeight;
@@ -1986,11 +1986,12 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     rij.classList.add('cur');
     if (rij.offsetParent) rij.scrollIntoView({ block: 'center' });
   }
-  function kiesRegel(n, scroll, seg, gat) {
+  function kiesRegel(n, scroll, seg, gat, zonderInfo) {
     selLine = n;
     if (scroll) scrollNaarRegel(n);
     renderCode(); tekenen();
-    if (gat != null && gat >= 0) toonGatInfo(gat);
+    if (zonderInfo) { selGat = -1; $('info').style.display = 'none'; }   // tik op een coderegel: geen infovenster
+    else if (gat != null && gat >= 0) toonGatInfo(gat);
     else {
       if (seg == null) selGat = -1; toonInfo(seg != null ? seg : res.eerste.has(n) ? res.laatste.get(n) : -1);
       if (seg == null) toonCyclusInfo(n);
