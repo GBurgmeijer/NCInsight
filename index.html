@@ -141,7 +141,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 12:53</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 13:02</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -157,7 +157,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="main">
   <div id="tools"></div>
   <div id="view"><canvas id="cv"></canvas><div id="info"></div><div id="recentLijst"></div><div id="toast"></div>
-   <div id="mini"><button id="mX" title="Volledig beeld sluiten">✕</button><button data-m="open" title="NC-bestand openen">📂 Open</button><button data-m="recent" title="Recent geopende bestanden">🕘 Recent</button><button data-m="tools">Tools</button><button data-m="code">Code</button><button data-m="ijl">Ijl</button><button data-m="gaten">Gaten</button><button data-m="keer" title="Zijvlakken keren (kanteling de andere kant op)">Keren</button><button data-m="swath" title="Freesbaan tonen (breedte van de tool)">Freesbaan</button><button data-m="3D">3D</button><button data-m="fit">⤢</button><button data-m="pivot">⌖</button><button data-m="pivotwis" style="display:none">⌖✕</button></div>
+   <div id="mini"><button id="mX" title="Volledig beeld sluiten">✕</button><button data-m="open" title="NC-bestand openen">📂 Open</button><button data-m="recent" title="Recent geopende bestanden">🕘 Recent</button><button data-m="tools">Tools</button><button data-m="code">Code</button><button data-m="ijl">Ijl</button><button data-m="gaten">Gaten</button><button data-m="sim" title="Simulatie afspelen/stoppen">▶ Sim</button><label id="snelM" style="display:none;align-items:center;gap:5px;background:rgba(30,40,62,.88);border:1px solid #3d4c6c;border-radius:4px;padding:5px 10px;color:#e6e9f2">snelheid <input type="range" id="snelMi" min="1" max="12" value="5" style="width:110px"></label><button data-m="keer" title="Zijvlakken keren (kanteling de andere kant op)">Keren</button><button data-m="swath" title="Freesbaan tonen (breedte van de tool)">Freesbaan</button><button data-m="3D">3D</button><button data-m="fit">⤢</button><button data-m="pivot">⌖</button><button data-m="pivotwis" style="display:none">⌖✕</button></div>
    <div id="leeg"><div><div style="font-size:18px;margin-bottom:8px">NCInsight – Toon baan</div>Sleep een NC-bestand (Heidenhain, Siemens, Fanuc, Okuma of ISO) hierheen,<br>of kies “Bestand openen” / “Tekst plakken” (in volledig beeld: 📂 Open / 🕘 Recent).<br><small>Het bestand blijft in je browser; er wordt niets verstuurd.</small></div></div>
   </div>
   <div id="codeWrap"><div id="codeGrip" title="Sleep om groter/kleiner te maken"><i></i></div><div id="codeKop">NC-code <span style="color:#667">· lang drukken of dubbelklik = regel aanpassen · sleep over de nummers = meerdere regels</span>
@@ -1198,13 +1198,18 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     mk(-1, '#ddd', 'Alle tools', alleAan, () => { const n = !vis.every(v => v); vis = vis.map(() => n); bouwToolLijst(); tekenen(); });
     res.tools.forEach((t, i) => mk(i, hsl(toolKleur[i], 1), toolLabel(t), vis[i], () => { vis[i] = !vis[i]; bouwToolLijst(); hover = -1; tekenen(); }));
   }
+  function scrollToolRij(rij) {   // alleen de toollijst scrollen, nooit de hele pagina
+    const c = $('tools'); if (!rij || !c || !rij.offsetParent) return;
+    const rc = c.getBoundingClientRect(), rr = rij.getBoundingClientRect();
+    c.scrollTop += (rr.top - rc.top) - c.clientHeight / 2 + rr.height / 2;
+  }
   function kiesTool(i) {
     selTool = i; selSec = -1; stopSim();
     if (i >= 0) res.tools.forEach((t, k) => { if (toolGrp[k] === toolGrp[i]) vis[k] = true; });
     if (i >= 0) { vis[i] = true; selLine = res.tools[i].regel; if (codeEl.clientHeight > 0) codeEl.scrollTop = Math.max(0, (selLine - 1) * ROW - codeEl.clientHeight / 3); }
     bouwToolLijst(); bouwVlakChips();
     renderCode(); tekenen();
-    const rij = document.querySelector('#tools .tool.sel'); if (rij && rij.offsetParent) rij.scrollIntoView({ block: 'center' });   // gekozen tool zichtbaar in de lijst
+    scrollToolRij(document.querySelector('#tools .tool.sel'));   // gekozen tool zichtbaar in de lijst
   }
   function bouwVlakChips() {
     const el = $('vlakken'); el.innerHTML = '';
@@ -2039,7 +2044,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     [...el.children].forEach(r => r.classList.remove('cur'));
     const rij = el.children[i + 1]; if (!rij) return;
     rij.classList.add('cur');
-    if (rij.offsetParent) rij.scrollIntoView({ block: 'center' });
+    scrollToolRij(rij);
   }
   function kiesRegel(n, scroll, seg, gat, zonderInfo) {
     selLine = n;
@@ -2271,6 +2276,8 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   ['pointerup', 'pointercancel'].forEach(ev => codeInner.addEventListener(ev, sleepEinde));
   codeInner.addEventListener('contextmenu', e => { const nr = e.target.closest('.nr'); if (nr) { e.preventDefault(); clearTimeout(bereikT); geblokkeerd = true; startBereik(parseInt(nr.parentNode.dataset.n, 10)); } });
   // ---------- simulatie ----------
+  $('snelMi').addEventListener('input', () => { $('snel').value = $('snelMi').value; });
+  $('snelMi').addEventListener('click', ev => ev.stopPropagation());
   function startSim() {
     if (!res) return;
     const lijst = [];
@@ -2281,7 +2288,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     if (!lijst.length) return;
     sim.lijst = lijst;
     let k = lijst.indexOf(selLine); sim.idx = k >= 0 && k < lijst.length - 1 ? k : 0;
-    sim.aan = true; $('sim').textContent = '❚❚ Stop';
+    sim.aan = true; $('sim').textContent = '❚❚ Stop'; zetMini();
     const tik = () => {
       if (!sim.aan) return;
       kiesRegel(sim.lijst[sim.idx], true);
@@ -2290,7 +2297,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     };
     tik();
   }
-  function stopSim() { sim.aan = false; clearTimeout(sim.timer); $('sim').textContent = '▶ Simuleer'; }
+  function stopSim() { sim.aan = false; clearTimeout(sim.timer); $('sim').textContent = '▶ Simuleer'; zetMini(); }
   $('sim').addEventListener('click', () => sim.aan ? stopSim() : startSim());
 
   // ---------- volledig beeld ----------
@@ -2302,6 +2309,8 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     document.querySelectorAll('#mini [data-m="code"]').forEach(b => b.classList.toggle('on', $('app').classList.contains('t-code')));
     document.querySelectorAll('#mini [data-m="ijl"]').forEach(b => b.classList.toggle('on', $('ijl').checked));
     document.querySelectorAll('#mini [data-m="gaten"]').forEach(b => b.classList.toggle('on', $('gaten').checked));
+    document.querySelectorAll('#mini [data-m="sim"]').forEach(b => { b.classList.toggle('on', !!sim.aan); b.textContent = sim.aan ? '❚❚ Stop' : '▶ Sim'; });
+    $('snelM').style.display = sim.aan ? 'flex' : 'none'; $('snelMi').value = $('snel').value;
     document.querySelectorAll('#mini [data-m="keer"]').forEach(b => b.classList.toggle('on', $('keer').checked));
     document.querySelectorAll('#mini [data-m="swath"]').forEach(b => b.classList.toggle('on', $('swath').checked));
   }
@@ -2329,6 +2338,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     const m = b.dataset.m;
     if (m === 'ijl') { $('ijl').checked = !$('ijl').checked; $('ijl').dispatchEvent(new Event('change')); }
     else if (m === 'gaten') { $('gaten').checked = !$('gaten').checked; $('gaten').dispatchEvent(new Event('change')); }
+    else if (m === 'sim') { if (res) $('sim').click(); }
     else if (m === 'keer') { $('keer').checked = !$('keer').checked; $('keer').dispatchEvent(new Event('change')); }
     else if (m === 'swath') { $('swath').checked = !$('swath').checked; $('swath').dispatchEvent(new Event('change')); }
     else if (m === 'tools' || m === 'code') {
