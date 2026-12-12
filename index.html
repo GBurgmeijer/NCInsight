@@ -140,7 +140,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 11:35</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 11:39</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -1201,6 +1201,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     if (i >= 0) { vis[i] = true; selLine = res.tools[i].regel; if (codeEl.clientHeight > 0) codeEl.scrollTop = Math.max(0, (selLine - 1) * ROW - codeEl.clientHeight / 3); }
     bouwToolLijst(); bouwVlakChips();
     renderCode(); tekenen();
+    const rij = document.querySelector('#tools .tool.sel'); if (rij && rij.offsetParent) rij.scrollIntoView({ block: 'center' });   // gekozen tool zichtbaar in de lijst
   }
   function bouwVlakChips() {
     const el = $('vlakken'); el.innerHTML = '';
@@ -1753,7 +1754,9 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     if (par.length) h += `<div class="code">${par.map(([n, q]) => `<div class="ed" data-n="${n}">${e(q)}</div>`).join('')}</div>`;
     el.innerHTML = h; el.style.display = 'block'; el.classList.remove('klein'); infoPlek(el); maakSleepbaar();
     el.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
-      const n = parseInt(b.dataset.gi, 10); selGat = n; kiesRegel(res.gaten[n].line, true, null, n);
+      const n = parseInt(b.dataset.gi, 10); selGat = n;
+      kiesTool(res.gaten[n].tool);   // die tool ook kiezen en in de toollijst in beeld brengen
+      kiesRegel(res.gaten[n].line, true, null, n);   // en de code laten springen naar dit gat
     }));
     $('infoX').addEventListener('click', () => { el.style.display = 'none'; });
   }
