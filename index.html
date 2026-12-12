@@ -153,7 +153,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 20:54</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 21:00</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -1745,6 +1745,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   cv.addEventListener('dblclick', () => { fitAlles(); tekenen(); });
   cv.addEventListener('auxclick', e => { if (e.button === 1) { fitAlles(); tekenen(); } });
 
+  let lastKlik = null, nabij = null;   // klikpunt (schermcoördinaten) en de tools die daar dicht bij elkaar liggen
   function zoekSegment(mx, my) {
     if (!res) return -1;
     const s = res.segs, p0 = [0, 0, 0], p1 = [0, 0, 0]; let best = -1, bd = 36;
@@ -1760,6 +1761,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       const ex = p0[0] + t * dx - mx, ey = p0[1] + t * dy - my, d = ex * ex + ey * ey;
       if (d < bd) { bd = d; best = i; lastT = t; }
     }
+    lastKlik = best >= 0 ? { mx, my, seg: best } : null;
     return best;
   }
 
@@ -1945,19 +1947,39 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     h += rij('Nulpunt', e(xyz(n)));
     h += rij('Tool boort naar', boortNaar(Mm));
     // dezelfde beweging in meer regels/tools (zelfde begin- en eindpunt): laten zien en direct kunnen kiezen
-    const zelfde = [], gezien = new Set(), BAND = 3, dicht = (p, a2, b2, c2) => Math.hypot(p[0]-a2, p[1]-b2, p[2]-c2) <= BAND;   // BAND = bandbreedte in mm voor begin- en eindpunt
-    for (const i of [seg, ...res.meta.keys()]) {   // eerst de aangeklikte baan, zodat die voor zijn eigen tool de knop bepaalt
-      const mi = res.meta[i]; if (!vis[mi.tool]) continue;
-      const a1 = [s[i*6], s[i*6+1], s[i*6+2]], b1 = [s[i*6+3], s[i*6+4], s[i*6+5]];
-      if (!((dicht(beg, a1[0], a1[1], a1[2]) && dicht(eind, b1[0], b1[1], b1[2])) || (dicht(beg, b1[0], b1[1], b1[2]) && dicht(eind, a1[0], a1[1], a1[2])))) continue;
-      if (gezien.has(mi.tool)) continue; gezien.add(mi.tool); zelfde.push(i);   // één knop per tool (elke wissel telt als een eigen tool); banen van dezelfde tool niet herhalen
+    let zelfde = [];
+    if (lastKlik && lastKlik.seg === seg) {   // aangeklikt op het scherm: alle tools met een baan binnen ~12 px van de tik (ook als ze in een ander vlak liggen en alleen op het beeld dicht bij elkaar)
+      const PX = 10, p0 = [0, 0, 0], p1 = [0, 0, 0], best = new Map();
+      for (let i = 0; i < res.meta.length; i++) {
+        const mi = res.meta[i]; if (!vis[mi.tool]) continue;
+        projectie(s[i*6], s[i*6+1], s[i*6+2], p0); projectie(s[i*6+3], s[i*6+4], s[i*6+5], p1);
+        if (lastKlik.mx < Math.min(p0[0], p1[0]) - PX || lastKlik.mx > Math.max(p0[0], p1[0]) + PX || lastKlik.my < Math.min(p0[1], p1[1]) - PX || lastKlik.my > Math.max(p0[1], p1[1]) + PX) continue;
+        const dx = p1[0] - p0[0], dy = p1[1] - p0[1], l2 = dx * dx + dy * dy;
+        let t = l2 > 0 ? ((lastKlik.mx - p0[0]) * dx + (lastKlik.my - p0[1]) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t));
+        const d = Math.hypot(p0[0] + t * dx - lastKlik.mx, p0[1] + t * dy - lastKlik.my);
+        if (d > PX) continue;
+        const h0 = best.get(mi.tool); if (!h0 || d < h0.d) best.set(mi.tool, { i, d });
+      }
+      best.set(m.tool, { i: seg, d: -1 });   // de aangeklikte baan bepaalt de knop van zijn eigen tool
+      zelfde = [...best.values()].sort((a2, b2) => res.meta[a2.i].tool - res.meta[b2.i].tool).map(o => o.i);
+      nabij = zelfde;
+    } else if (nabij && nabij.includes(seg)) zelfde = nabij;   // knop van die lijst gekozen: dezelfde lijst blijven tonen
+    else {   // via de code gekozen: zelfde begin- en eindpunt (bandbreedte 3 mm), één per tool
+      const gezien = new Set(), BAND = 3, dicht = (p, a2, b2, c2) => Math.hypot(p[0]-a2, p[1]-b2, p[2]-c2) <= BAND;
+      for (const i of [seg, ...res.meta.keys()]) {
+        const mi = res.meta[i]; if (!vis[mi.tool]) continue;
+        const a1 = [s[i*6], s[i*6+1], s[i*6+2]], b1 = [s[i*6+3], s[i*6+4], s[i*6+5]];
+        if (!((dicht(beg, a1[0], a1[1], a1[2]) && dicht(eind, b1[0], b1[1], b1[2])) || (dicht(beg, b1[0], b1[1], b1[2]) && dicht(eind, a1[0], a1[1], a1[2])))) continue;
+        if (gezien.has(mi.tool)) continue; gezien.add(mi.tool); zelfde.push(i);
+      }
+      nabij = zelfde;
     }
     if (zelfde.length > 1) {
-      h += '<div class="chips"><span class="k" style="min-width:0">Zelfde baan bij ' + zelfde.length + ' tools:</span>' + zelfde.slice(0, 14).map(i => {
+      h += '<div class="chips" style="max-height:34vh;overflow:auto"><span class="k" style="min-width:0">Banen van ' + zelfde.length + ' tools hier:</span>' + zelfde.slice(0, 40).map(i => {
         const mi = res.meta[i], tt = res.tools[mi.tool];
         const naam = ('T' + tt.nr + ' ' + (tt.naam || '')).trim().slice(0, 22) + (tt.herhaling > 1 ? ' (' + tt.herhaling + 'e)' : '');
         return `<button class="chip${mi.tool === m.tool ? ' on' : ''}" data-sg="${i}">${e(naam)}</button>`;
-      }).join('') + (zelfde.length > 14 ? '<span class="k" style="min-width:0">+' + (zelfde.length - 14) + ' meer</span>' : '') + '</div>';
+      }).join('') + (zelfde.length > 40 ? '<span class="k" style="min-width:0">+' + (zelfde.length - 40) + ' meer</span>' : '') + '</div>';
     }
     el.innerHTML = h; el.style.display = 'block'; el.classList.remove('klein'); infoPlek(el); maakSleepbaar();
     el.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
