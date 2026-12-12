@@ -153,7 +153,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 20:12</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 20:24</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -313,7 +313,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
         res.segs.push(this.last[0], this.last[1], this.last[2], p[0], p[1], p[2]);
         res.meta.push({ line: regel, tool: res.tools.length - 1, flags: f, sec: this.sec.idx, comp: this.comp || 0 });
       }
-      this.last = p;
+      this.last = p; this.lastMach = p;   // lastMach blijft bestaan na een toolwissel (fysieke positie)
       this.eersteInSec = false;
     }
   }
@@ -698,6 +698,8 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       const b = mv(pM, [trans[0]+inner[0], trans[1]+inner[1], trans[2]+inner[2]]);
       const sg = keerNu ? -1 : 1;
       B.M = Mt; B.nul = [sg*pN[0]+b[0], sg*pN[1]+b[1], sg*pN[2]+b[2]];
+      // de fysieke positie blijft gelijk bij wissel/draaiing: niet-geprogrammeerde assen (bv. 'G0 Y-120' direct na de wissel) krijgen de waarde in het NIEUWE vlak, niet de oude waarde uit het vorige vlak
+      if (siemens && B.lastMach) { const lm = B.lastMach, d = [lm[0]-B.nul[0], lm[1]-B.nul[1], lm[2]-B.nul[2]], m = B.M; cur = [m[0][0]*d[0]+m[1][0]*d[1]+m[2][0]*d[2], m[0][1]*d[0]+m[1][1]*d[1]+m[2][1]*d[2], m[0][2]*d[0]+m[1][2]*d[1]+m[2][2]*d[2]]; }
     }
     function zetFrame(label, regel) {
       berekenFrame();
@@ -870,7 +872,10 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       if (hasM6 && pendingTool && siemens && !pendingTool.naam && msgNieuw) pendingTool.naam = laatsteCommentaar;
       if (hasM6 && pendingTool) {
         B.nieuweTool(pendingTool.nr, (pendingTool.naam || '').replace(/^\s*T\d+\s*[-:=]?\s*/i, ''), regel);
-        if (siemens) { const haakWissel = !!pendingTool.haak, nieuwVert = !haakWissel && (wisselM === 6 || (zonderM6 && wisselM === -1)); vertKop = nieuwVert; horizKop = wisselM === 66; kopAan = horizKop; kopC = 0; kopB = null; kopNul = [0,0,0]; berekenFrame(); }
+        if (siemens) { const haakWissel = !!pendingTool.haak, nieuwVert = !haakWissel && (wisselM === 6 || (zonderM6 && wisselM === -1)); vertKop = nieuwVert; horizKop = wisselM === 66; kopAan = horizKop; kopC = 0; kopB = null; kopNul = [0,0,0];
+          // een toolwissel zet alle verdraaiingen terug (vlak/CYCLE800, ROT/AROT, G68); daarna komt altijd weer ROTH/ROTU of CYCLE800
+          planeM = I3(); planeNul = [0,0,0]; planeNaam = ''; frameM = I3(); frameNaam = ''; frameZ = 0; g68M = I3(); g68c = [0,0,0]; g68Naam = '';
+          berekenFrame(); }
         if (pendingTool.naam) B.tool.diameter = diameterUitTekst(pendingTool.naam);
         naamOpen = !pendingTool.naam; pendingTool = null; cyc = null; mcall = null; msgNieuw = false; if (siemens) laatsteCommentaar = '';
       }
