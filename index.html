@@ -140,7 +140,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 11:24</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 11:35</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -208,6 +208,36 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   }
 
   // ---------- resultaat-opbouw ----------
+  // Commentaar vlak bij een vlakwissel, bv. "; CPL VOORKANT A=90 C=0" of "* - CPL 'BOVEN 0 GR'": dat zegt een operator meer dan de hoeken
+  const reVlakWoord = /\bCPL\b|\b(BOVEN|ONDER|VOOR|ACHTER|LINKER|RECHTER|ZIJ)(KANT|ZIJDE)\b|\bVLAK\b|\bSIDE\b|\bTOP\b|\bBOTTOM\b|\bFRONT\b|\bBACK\b/i;
+  const reCmStop = /^\s*(?:\d+\s+)?(?:N\d+\s+)?(?:TOOL\s+CALL\b|T\s*=?\s*"?\d+|.*\bM0?6\b|MCALL\b|CYCL\s+CALL\b|.*\bCYCLE8\d\s*\(|M30\b|M2\b)/i;
+  function cmUitRegel(r) {
+    let m = /;\s*(.*)$/.exec(r);
+    if (!m) m = /^\s*(?:\d+\s+)?\*\s*-?\s*(.*)$/.exec(r);
+    if (!m) m = /^\s*(?:N\d+\s+)?\(\s*(.*?)\s*\)\s*$/.exec(r);
+    if (!m) return '';
+    const t = m[1].trim().replace(/\s+/g, ' ');
+    if (!t || /^T\s*\d+\b/i.test(t) || /\bTOOL\b|STILSTAND/i.test(t)) return '';   // toolnaam-commentaar telt niet
+    return reVlakWoord.test(t) ? t : '';
+  }
+  function vlakCommentaar(regels, regel) {
+    if (!regels) return '';
+    const i0 = regel - 1;
+    let t = cmUitRegel(regels[i0] || '');
+    if (t) return t;
+    for (let j = i0 - 1; j >= 0 && j > i0 - 11; j--) {        // eerst terug: de verdraaiing wordt meestal ervoor aangekondigd
+      const r = regels[j] || '';
+      if (reCmStop.test(r) && !/^\s*(?:\d+\s+)?(?:\*|;)/.test(r)) break;
+      t = cmUitRegel(r); if (t) return t;
+    }
+    for (let j = i0 + 1; j < regels.length && j < i0 + 4; j++) {   // anders net erna
+      const r = regels[j] || '';
+      if (reCmStop.test(r) && !/^\s*(?:\d+\s+)?(?:\*|;)/.test(r)) break;
+      t = cmUitRegel(r); if (t) return t;
+    }
+    return '';
+  }
+
   function nieuwResultaat(dialect, nLines) {
     return {
       dialect, nLines,
@@ -243,7 +273,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     }
     nieuweSectie(naam, regel) {
       if (!this.tool) return;
-      const s = { naam: naam || '', tool: this.res.tools.length - 1, regel, idx: this.res.secties.length, detail: this.sec ? this.sec.detail : '', M: I3(), nul: [0,0,0] };
+      const s = { naam: naam || '', tool: this.res.tools.length - 1, regel, idx: this.res.secties.length, detail: this.sec ? this.sec.detail : '', M: I3(), nul: [0,0,0], cpl: vlakCommentaar(this.regels, this.huidig || regel) };
       this.res.secties.push(s);
       this.sec = s;
       this.eersteInSec = true;
@@ -358,7 +388,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 
   function bouwHeidenhain(regels) {
     const res = nieuwResultaat('Heidenhain', regels.length);
-    const B = new Bouwer(res);
+    const B = new Bouwer(res); B.regels = regels;
     let cur = [0,0,0], hasX = false, hasY = false, hasZ = false;
     let cc = [0,0], hasCC = false, cw = false;
     let sterNaam = {};
@@ -369,7 +399,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 
     for (let i = 0; i < regels.length; i++) {
       const ruw = regels[i];
-      const regel = i + 1;
+      const regel = i + 1; B.huidig = regel;
 
       if (reStar.test(ruw)) {
         const sm = reStarTool.exec(ruw);
@@ -610,7 +640,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 
   function bouwIso(regels, dialect) {
     const res = nieuwResultaat(dialect || 'ISO', regels.length);
-    const B = new Bouwer(res);
+    const B = new Bouwer(res); B.regels = regels;
     const siemens = dialect === 'Siemens';
     let cur = [0,0,0], abs = true, vlak = 17, modal = 0;
     let pendingTool = null, laatsteCommentaar = '', naamOpen = false, msgNieuw = false;
@@ -690,7 +720,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     }
 
     for (let i = 0; i < regels.length; i++) {
-      const regel = i + 1;
+      const regel = i + 1; B.huidig = regel;
       const ruw = regels[i];
       let cmTekst = '';
       let cm = siemens ? /;(.*)$/.exec(ruw) : (/\(([^)]*)\)/.exec(ruw) || /;(.*)$/.exec(ruw));
@@ -1463,7 +1493,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       const m = res.meta[hover], t = res.tools[m.tool];
       const regels = ['Tool: ' + toolLabel(t).replace(/\s+Ø.*$/, ''),
         `Regel ${m.line} · ${(m.flags & 1) ? 'Ijlgang' : (m.flags & 2) ? 'Boog' : 'Voeding'}`];
-      const sn = res.secties[m.sec].naam; if (sn) regels.push('Vlak: ' + sn);
+      const sn = res.secties[m.sec].cpl || res.secties[m.sec].naam; if (sn) regels.push('Vlak: ' + sn);
       ctx.font = '12px Consolas, monospace';
       const bw = Math.max(...regels.map(r => ctx.measureText(r).width)) + 14, bh = regels.length * 16 + 8;
       let tx = mouse.x + 16, ty = mouse.y + 16;
@@ -1707,16 +1737,9 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     h += chips;
     h += rij('Regel', g.line);
     h += `<div class="code ed" data-n="${g.line}" title="Lang drukken of dubbelklikken = regel aanpassen">${e((res.regels[g.line - 1] || '').trim())}</div>`;
-    if (cyc) h += rij('Cyclus', e(cyc));
-    if (sec.naam) h += rij('Vlak', e(sec.naam));
-    h += rij('Programma (vlak)', e(xyz([g.px, g.py, g.pz])));
-    if (g.cycTekst) h += rij('Cyclus', e(g.cycTekst));
-    if (g.boven !== undefined) h += rij('Bovenkant', 'Z' + f1(g.boven));
-    if (g.boven !== undefined && g.bz != null) h += rij('Diepte tot', 'Z' + f1(g.bz));
-    if (g.q203 !== undefined) h += rij('Bovenkant (Q203)', 'Z' + f1(g.q203));
-    if (g.q201 !== undefined && g.bz != null) h += rij('Diepte (Q201)', f1(g.q201) + ' → Z' + f1(g.bz));
-    h += rij('Machine', e(xyz([g.x, g.y, g.z])));
-    h += rij('Tool boort naar', boortNaar(sec.M));
+    // alleen wat een operator nodig heeft: het vlak zoals het in het programma is aangekondigd (CPL-commentaar); anders de technische vlaknaam
+    const vlakTekst = sec.cpl || sec.naam;
+    if (vlakTekst) h += rij('Vlak', e(vlakTekst));
     if (!cyc) {
       for (let i = g.line; i >= 1 && i > g.line - 4000; i--) {
         const c = cyclusVanRegel(res.regels[i - 1] || '');
