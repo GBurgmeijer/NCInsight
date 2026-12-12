@@ -153,7 +153,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 19:23</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 19:37</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -1614,6 +1614,22 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       ctx.moveTo(p0[0] - 10, p0[1]); ctx.lineTo(p0[0] + 10, p0[1]); ctx.moveTo(p0[0], p0[1] - 10); ctx.lineTo(p0[0], p0[1] + 10); ctx.stroke();
       ctx.beginPath(); ctx.arc(p0[0], p0[1], 6, 0, 6.2832); ctx.stroke();
     }
+    if (sim.wisPunt && sim.wisPunt.p && !sim.aan) {   // simulatie staat stil op de wisselpositie: de volgende tool staat hier klaar
+      const wp = sim.wisPunt, tl = res.tools[wp.tool], M = wp.sec && wp.sec.M;
+      projectie(wp.p[0], wp.p[1], wp.p[2], p0);
+      ctx.strokeStyle = '#ffb04d'; ctx.fillStyle = 'rgba(255,176,77,0.18)'; ctx.lineWidth = 2;
+      if (tl && tl.diameter > 0 && M) {
+        let ax = [M[0][2], M[1][2], M[2][2]]; const al = Math.hypot(ax[0], ax[1], ax[2]) || 1; ax = ax.map(v => v / al);
+        const ref = Math.abs(ax[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], r = tl.diameter / 2;
+        let u = [ax[1]*ref[2]-ax[2]*ref[1], ax[2]*ref[0]-ax[0]*ref[2], ax[0]*ref[1]-ax[1]*ref[0]]; const ul = Math.hypot(u[0], u[1], u[2]); u = u.map(q => q / ul);
+        const vv = [ax[1]*u[2]-ax[2]*u[1], ax[2]*u[0]-ax[0]*u[2], ax[0]*u[1]-ax[1]*u[0]];
+        ctx.beginPath();
+        for (let k = 0; k <= 48; k++) { const a2 = k / 48 * 6.2832, co = Math.cos(a2), si = Math.sin(a2); projectie(wp.p[0]+r*(u[0]*co+vv[0]*si), wp.p[1]+r*(u[1]*co+vv[1]*si), wp.p[2]+r*(u[2]*co+vv[2]*si), p1); if (k) ctx.lineTo(p1[0], p1[1]); else ctx.moveTo(p1[0], p1[1]); }
+        ctx.fill(); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(p0[0], p0[1], 9, 0, 6.2832); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = '#ffb04d'; ctx.font = '12px sans-serif'; ctx.fillText('wissel', p0[0] + 12, p0[1] - 10);
+    }
     // coördinatenstelsel (nulpunt + assen) van het vlak waar de gekozen regel in zit; zonder keuze: machine (0,0,0)
     const stelsel = (() => {
       if (!selLine) return null;
@@ -2108,7 +2124,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     scrollToolRij(rij);
   }
   function kiesRegel(n, scroll, seg, gat, zonderInfo) {
-    selLine = n;
+    selLine = n; sim.wisPunt = null;
     if (scroll) scrollNaarRegel(n);
     renderCode(); tekenen();
     { // toolvermelding bovenin het codevenster: tool die bij deze regel hoort (of de laatst gekozen tool ervoor)
@@ -2356,7 +2372,9 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     if (!lijst.length) return;
     sim.lijst = lijst;
     let k = lijst.indexOf(selLine); sim.idx = k >= 0 && k < lijst.length - 1 ? k : 0;
+    if (sim.wisPunt && sim.wisPunt.idx < lijst.length) sim.idx = sim.wisPunt.idx;   // na een wisselstop: verder met de volgende tool
     if (!sim.snelGezet) { $('snel').value = 1; sim.snelGezet = true; }   // alleen de eerste keer op de laagste snelheid; daarna blijft de gekozen stand staan
+    sim.wisPunt = null;
     { const l0 = sim.lijst[sim.idx]; sim.vorigeTool = res.eerste.has(l0) ? toolGrp[res.meta[res.eerste.get(l0)].tool] : null; }
     sim.aan = true; sim.modus = true; $('sim').textContent = '❚❚ Stop'; zetMini();
     const tik = () => {
@@ -2364,7 +2382,15 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       const l = sim.lijst[sim.idx];
       if (!sim.sub && sim.m1 && res.eerste.has(l)) {   // M1: stoppen bij elke toolwissel
         const g = toolGrp[res.meta[res.eerste.get(l)].tool];
-        if (sim.vorigeTool != null && g !== sim.vorigeTool) { sim.vorigeTool = g; sim.deel = { n: l, t: 1 }; kiesRegel(l, true, null, null, true); $('simTool').textContent = toolLabel(res.tools[res.meta[res.eerste.get(l)].tool]); stopSim(); return; }
+        if (sim.vorigeTool != null && g !== sim.vorigeTool) {   // toolwissel: stoppen op de wisselpositie, de volgende tool start daar
+          const nieuweIdx = sim.idx, ti = res.meta[res.eerste.get(l)].tool, sc = res.secties[res.meta[res.eerste.get(l)].sec];
+          sim.vorigeTool = g;
+          const vorige = sim.lijst[Math.max(0, nieuweIdx - 1)];
+          sim.deel = { n: vorige, t: 1 }; kiesRegel(vorige, true, null, null, true);
+          sim.wisPunt = { tool: ti, idx: nieuweIdx, p: wissel && sc ? [sc.nul[0] + wissel.x, sc.nul[1] + wissel.y, sc.nul[2] + wissel.z] : null, sec: sc };
+          $('simTool').textContent = toolLabel(res.tools[ti]);
+          stopSim(); tekenen(); return;
+        }
         sim.vorigeTool = g;
       }
       if (!sim.sub) {   // nieuwe regel: lange banen in stukjes opdelen zodat de frees over de baan beweegt
