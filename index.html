@@ -141,7 +141,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 13:02</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 13:09</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -2291,7 +2291,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     sim.aan = true; $('sim').textContent = '❚❚ Stop'; zetMini();
     const tik = () => {
       if (!sim.aan) return;
-      kiesRegel(sim.lijst[sim.idx], true);
+      kiesRegel(sim.lijst[sim.idx], true, null, null, true);
       if (++sim.idx >= sim.lijst.length) { stopSim(); return; }
       sim.timer = setTimeout(tik, Math.max(5, 600 / Math.pow(1.5, parseInt($('snel').value, 10))));
     };
