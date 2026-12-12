@@ -154,7 +154,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 22:45</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 22:49</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -2666,7 +2666,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   let sessieLaatste = '';
   function sessieStaat() {   // kleine stand: gekozen regel/tool, zichtbare tools, draaiing en zoom
     if (!res || !bestandsnaam || /\(voorbeeld\)/.test(bestandsnaam)) return;
-    const st = { naam: bestandsnaam, selLine, selTool: selTool >= 0 ? toolGrp[selTool] : null, vis: vis.slice(), view: Object.assign({}, view),
+    const st = { naam: bestandsnaam, selLine, selTool: selTool >= 0 ? toolGrp[selTool] : null, vis: vis.slice(), view: Object.assign({}, view), pivot: pivot ? pivot.slice() : null, opAs,
       selSec, selGat, simModus: !!sim.modus, snel: $('snel').value, tT: $('app').classList.contains('t-tools'), tC: $('app').classList.contains('t-code'),
       codeH: document.documentElement.style.getPropertyValue('--codeH') || '', codeW: document.documentElement.style.getPropertyValue('--codeW') || '' };
     const j = JSON.stringify(st); if (j === sessieLaatste) return; sessieLaatste = j; sPut('staat', st);
@@ -2681,7 +2681,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     if (st && st.naam === t.naam) {
       if (Array.isArray(st.vis) && st.vis.length === vis.length) { vis = st.vis.slice(); bouwToolLijst(); }
       if (st.selTool) { const i = toolGrp.indexOf(st.selTool); if (i >= 0) kiesTool(i); }
-      const zetView = () => { if (st.view) { Object.assign(view, st.view); tekenen(); } };
+      const zetView = () => { if (st.view) { Object.assign(view, st.view); if (Array.isArray(st.pivot)) pivot = st.pivot.slice(); if (st.opAs === 0 || st.opAs === 1 || st.opAs === 2) opAs = st.opAs; tekenen(); } };
       zetView(); setTimeout(zetView, 400); setTimeout(zetView, 1200);   // de indeling zet het beeld soms nog even opnieuw passend
       if (st.selSec >= 0 && st.selSec < res.secties.length && selTool >= 0) { selSec = st.selSec; bouwVlakChips(); }
       if (st.codeH) document.documentElement.style.setProperty('--codeH', st.codeH);
