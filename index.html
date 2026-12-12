@@ -141,7 +141,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 12:09</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 12:21</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -269,7 +269,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       this.tool = { nr, naam, regel, segStart: res.segs.length / 6, segEnd: -1, herhaling: eerder + 1,
                     diameter: diameterUitTekst(naam) };
       res.tools.push(this.tool);
-      this.last = null;
+      this.last = null; this.comp = 0;
       this.nieuweSectie('', regel);
     }
     nieuweSectie(naam, regel) {
@@ -295,7 +295,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
         let f = (rapid || this.eersteInSec) ? 1 : 0;
         if (boog) f |= 2;
         res.segs.push(this.last[0], this.last[1], this.last[2], p[0], p[1], p[2]);
-        res.meta.push({ line: regel, tool: res.tools.length - 1, flags: f, sec: this.sec.idx });
+        res.meta.push({ line: regel, tool: res.tools.length - 1, flags: f, sec: this.sec.idx, comp: this.comp || 0 });
       }
       this.last = p;
       this.eersteInSec = false;
@@ -516,6 +516,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       }
 
       const rapid = reFmax.test(schoon);
+      { const cm = /(?<![A-Z0-9])R([LR0])(?![A-Z0-9.])/i.exec(schoon); if (cm) B.comp = cm[1].toUpperCase() === 'L' ? 1 : cm[1].toUpperCase() === 'R' ? 2 : 0; }   // radiuscompensatie RL/RR/R0
 
       if (kw === 'LP' || kw === 'CP') {
         if (!(hasCC && hasX && hasY)) { res.onbekend++; continue; }
@@ -864,6 +865,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
         if (v === 90) abs = true; else if (v === 91) abs = false;
         else if (v === 17 || v === 18 || v === 19) vlak = v;
         else if (v === 0 || v === 1 || v === 2 || v === 3) { modal = v; cyc = null; }
+        else if (v === 40) B.comp = 0; else if (v === 41) B.comp = 1; else if (v === 42) B.comp = 2;
         else if (v === 80) { cyc = null; g80 = true; }
         else if (v === 98) g98 = true; else if (v === 99) g98 = false;
         else if ([73, 74, 76, 81, 82, 83, 84, 85, 86, 87, 88, 89].includes(v)) { cyc = { g: v, R: cyc ? cyc.R : null, Z: cyc ? cyc.Z : null }; cycNieuw = true; }
@@ -1478,6 +1480,37 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       ctx.stroke();
       projectie(s[b*6+3], s[b*6+4], s[b*6+5], p1);
       ctx.fillStyle = '#ffe14d'; ctx.beginPath(); ctx.arc(p1[0], p1[1], 5, 0, 6.2832); ctx.fill();
+      // freescirkel op het eind van de regel: ware diameter, verschoven door radiuscompensatie (G41/RL links, G42/RR rechts)
+      { const m = res.meta[b], tl = res.tools[m.tool], M = res.secties[m.sec].M;
+        if (tl && tl.diameter > 0 && M) {
+          let ax = [M[0][2], M[1][2], M[2][2]]; const al = Math.hypot(ax[0], ax[1], ax[2]) || 1; ax = ax.map(v => v / al);
+          let d = null;
+          for (let i = b; i >= 0 && i >= b - 40; i--) {
+            if (res.meta[i].sec !== m.sec) break;
+            const v = [s[i*6+3]-s[i*6], s[i*6+4]-s[i*6+1], s[i*6+5]-s[i*6+2]], dot = v[0]*ax[0]+v[1]*ax[1]+v[2]*ax[2];
+            const w = [v[0]-dot*ax[0], v[1]-dot*ax[1], v[2]-dot*ax[2]], wl = Math.hypot(w[0], w[1], w[2]);
+            if (wl > 1e-6) { d = w.map(q => q / wl); break; }
+          }
+          const r = tl.diameter / 2, cp = [s[b*6+3], s[b*6+4], s[b*6+5]];
+          let c = cp.slice();
+          if (m.comp && d) {
+            const lk = [ax[1]*d[2]-ax[2]*d[1], ax[2]*d[0]-ax[0]*d[2], ax[0]*d[1]-ax[1]*d[0]], sg = m.comp === 1 ? 1 : -1;
+            c = [cp[0]+sg*r*lk[0], cp[1]+sg*r*lk[1], cp[2]+sg*r*lk[2]];
+          }
+          const ref = Math.abs(ax[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+          let u = [ax[1]*ref[2]-ax[2]*ref[1], ax[2]*ref[0]-ax[0]*ref[2], ax[0]*ref[1]-ax[1]*ref[0]]; const ul = Math.hypot(u[0], u[1], u[2]); u = u.map(q => q / ul);
+          const vv = [ax[1]*u[2]-ax[2]*u[1], ax[2]*u[0]-ax[0]*u[2], ax[0]*u[1]-ax[1]*u[0]];
+          ctx.beginPath();
+          for (let k = 0; k <= 48; k++) {
+            const a2 = k / 48 * 6.2832, co = Math.cos(a2), si = Math.sin(a2);
+            projectie(c[0]+r*(u[0]*co+vv[0]*si), c[1]+r*(u[1]*co+vv[1]*si), c[2]+r*(u[2]*co+vv[2]*si), p0);
+            if (k) ctx.lineTo(p0[0], p0[1]); else ctx.moveTo(p0[0], p0[1]);
+          }
+          ctx.fillStyle = 'rgba(255,176,77,0.18)'; ctx.fill();
+          ctx.strokeStyle = '#ffb04d'; ctx.lineWidth = 2; ctx.stroke();
+          if (m.comp) { projectie(c[0], c[1], c[2], p0); projectie(cp[0], cp[1], cp[2], p1); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke(); ctx.beginPath(); ctx.arc(p0[0], p0[1], 2.5, 0, 6.2832); ctx.fillStyle = '#ffb04d'; ctx.fill(); }
+        } }
+
       if (sim.aan) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p1[0], p1[1], 9, 0, 6.2832); ctx.stroke(); }
       // gaten van de geselecteerde regel boven de gele lijn, anders verdwijnt de cirkel eronder
       if ($('gaten').checked) for (const g of res.gaten) {
@@ -1999,7 +2032,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     if (res.eerste.has(n)) {
       toolRijBeeld(res.meta[res.eerste.get(n)].tool);
       const m = res.meta[res.eerste.get(n)], t = res.tools[m.tool], sn = res.secties[m.sec].naam;
-      status(`Regel ${n} · ${toolLabel(t)}${sn ? ' · ' + sn : ''}`);
+      status(`Regel ${n} · ${toolLabel(t)}${sn ? ' · ' + sn : ''}${m.comp ? (m.comp === 1 ? ' · radiuscomp. links (G41/RL)' : ' · radiuscomp. rechts (G42/RR)') : ''}`);
     } else status(`Regel ${n}`);
   }
   function stapRegel(d) {
