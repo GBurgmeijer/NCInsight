@@ -44,6 +44,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 #mini button{background:rgba(30,40,62,.88);color:#e6e9f2;border:1px solid #3d4c6c;border-radius:4px;padding:7px 10px;font:inherit;cursor:pointer}
 #mini button.on{background:#1f9d55;border-color:#2fbf6c}
 #app.full #mini{display:flex}
+#app.simaan #mini>*:not([data-m=sim]):not(#snelM):not(#simTool){display:none!important}
 #app.full #info{top:92px}
 #app.full #bar,#app.full #vlakken,#app.full #status{display:none!important}
 #app.full #tools,#app.full #codeWrap{display:none}
@@ -141,7 +142,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 15:56</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 16:00</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -157,7 +158,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="main">
   <div id="tools"></div>
   <div id="view"><canvas id="cv"></canvas><div id="info"></div><div id="recentLijst"></div><div id="toast"></div>
-   <div id="mini"><button id="mX" title="Volledig beeld sluiten">✕</button><button data-m="open" title="NC-bestand openen">📂 Open</button><button data-m="recent" title="Recent geopende bestanden">🕘 Recent</button><button data-m="tools">Tools</button><button data-m="code">Code</button><button data-m="ijl">Ijl</button><button data-m="gaten">Gaten</button><button data-m="sim" title="Simulatie afspelen/stoppen">▶ Sim</button><span id="simTool" style="display:none;background:rgba(30,40,62,.88);border:1px solid #3d4c6c;border-radius:4px;padding:7px 10px;color:#ffe14d;font-weight:600"></span><label id="snelM" style="display:none;align-items:center;gap:5px;background:rgba(30,40,62,.88);border:1px solid #3d4c6c;border-radius:4px;padding:5px 10px;color:#e6e9f2">snelheid <input type="range" id="snelMi" min="1" max="12" value="5" style="width:110px"></label><button data-m="keer" title="Zijvlakken keren (kanteling de andere kant op)">Keren</button><button data-m="swath" title="Freesbaan tonen (breedte van de tool)">Freesbaan</button><button data-m="3D">3D</button><button data-m="fit">⤢</button><button data-m="pivot">⌖</button><button data-m="pivotwis" style="display:none">⌖✕</button></div>
+   <div id="mini"><button id="mX" title="Volledig beeld sluiten">✕</button><button data-m="open" title="NC-bestand openen">📂 Open</button><button data-m="recent" title="Recent geopende bestanden">🕘 Recent</button><button data-m="tools">Tools</button><button data-m="code">Code</button><button data-m="ijl">Ijl</button><button data-m="gaten">Gaten</button><button data-m="sim" title="Simulatie afspelen/stoppen">▶ Sim</button><label id="snelM" style="display:none;align-items:center;gap:5px;background:rgba(30,40,62,.88);border:1px solid #3d4c6c;border-radius:4px;padding:5px 10px;color:#e6e9f2">snelheid <input type="range" id="snelMi" min="1" max="12" value="5" style="width:110px"></label><span id="simTool" style="display:none;background:rgba(30,40,62,.88);border:1px solid #3d4c6c;border-radius:4px;padding:7px 10px;color:#ffe14d;font-weight:600"></span><button data-m="keer" title="Zijvlakken keren (kanteling de andere kant op)">Keren</button><button data-m="swath" title="Freesbaan tonen (breedte van de tool)">Freesbaan</button><button data-m="3D">3D</button><button data-m="fit">⤢</button><button data-m="pivot">⌖</button><button data-m="pivotwis" style="display:none">⌖✕</button></div>
    <div id="leeg"><div><div style="font-size:18px;margin-bottom:8px">NCInsight – Toon baan</div>Sleep een NC-bestand (Heidenhain, Siemens, Fanuc, Okuma of ISO) hierheen,<br>of kies “Bestand openen” / “Tekst plakken” (in volledig beeld: 📂 Open / 🕘 Recent).<br><small>Het bestand blijft in je browser; er wordt niets verstuurd.</small></div></div>
   </div>
   <div id="codeWrap"><div id="codeGrip" title="Sleep om groter/kleiner te maken"><i></i></div><div id="codeKop">
@@ -2338,6 +2339,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     document.querySelectorAll('#mini [data-m="ijl"]').forEach(b => b.classList.toggle('on', $('ijl').checked));
     document.querySelectorAll('#mini [data-m="gaten"]').forEach(b => b.classList.toggle('on', $('gaten').checked));
     document.querySelectorAll('#mini [data-m="sim"]').forEach(b => { b.classList.toggle('on', !!sim.aan); b.textContent = sim.aan ? '❚❚ Stop' : '▶ Sim'; });
+    $('app').classList.toggle('simaan', !!sim.aan);
     $('snelM').style.display = sim.aan ? 'flex' : 'none'; $('simTool').style.display = sim.aan ? '' : 'none'; $('snelMi').value = $('snel').value;
     document.querySelectorAll('#mini [data-m="keer"]').forEach(b => b.classList.toggle('on', $('keer').checked));
     document.querySelectorAll('#mini [data-m="swath"]').forEach(b => b.classList.toggle('on', $('swath').checked));
