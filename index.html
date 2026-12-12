@@ -154,7 +154,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 22:14</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 22:41</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -1076,6 +1076,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     const bew = behoud ? bewaarStaat() : null;
     NCParser.zetKeer($('keer').checked);
     res = NCParser.parseNC(tekst);
+    sessieTekst();
     // dezelfde tool die opnieuw wordt opgeroepen ("T21 … (2e)") hoort bij dezelfde groep: zelfde kleur en samen te kiezen
     toolGrp = res.tools.map(t => String(t.nr) + '|' + String(t.naam || '').replace(/\s*\(\d+e\)\s*$/i, '').toUpperCase().trim());
     toolKleur = res.tools.map((t, i) => kleurVoor(i));
@@ -2654,6 +2655,37 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   $('recent').addEventListener('click', ev => { ev.stopPropagation(); if ($('recentLijst').style.display === 'block') $('recentLijst').style.display = 'none'; else recentToon(); });
   document.addEventListener('click', ev => { if (!ev.target.closest('#recentLijst')) $('recentLijst').style.display = 'none'; });
   if (typeof VOORBEELD_NC === 'string') laadTekst(VOORBEELD_NC, '0948_1_REV-7_ZAYER.H (voorbeeld)');
+  // ---------- vorige sessie onthouden (alleen in deze browser, via IndexedDB; nooit op GitHub) ----------
+  async function sdb() { return new Promise((ok, fout) => { try { const q = indexedDB.open('ncinsight-sessie', 1); q.onupgradeneeded = () => q.result.createObjectStore('s'); q.onsuccess = () => ok(q.result); q.onerror = () => fout(q.error); } catch (e) { fout(e); } }); }
+  async function sPut(k, v) { try { const db = await sdb(); db.transaction('s', 'readwrite').objectStore('s').put(v, k); } catch (e) {} }
+  async function sGet(k) { try { const db = await sdb(); return await new Promise((ok, fout) => { const r = db.transaction('s').objectStore('s').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => fout(r.error); }); } catch (e) { return null; } }
+  function sessieTekst() {   // de NC-code zelf (ook met je wijzigingen), kort na laden/aanpassen
+    clearTimeout(sessieTekst.t);
+    sessieTekst.t = setTimeout(() => { if (!res || !bestandsnaam || /\(voorbeeld\)/.test(bestandsnaam)) return; sPut('tekst', { naam: bestandsnaam, tekst: res.regels.join('\n'), gewijzigd }); }, 800);
+  }
+  let sessieLaatste = '';
+  function sessieStaat() {   // kleine stand: gekozen regel/tool, zichtbare tools, draaiing en zoom
+    if (!res || !bestandsnaam || /\(voorbeeld\)/.test(bestandsnaam)) return;
+    const st = { naam: bestandsnaam, selLine, selTool: selTool >= 0 ? toolGrp[selTool] : null, vis: vis.slice(), view: Object.assign({}, view) };
+    const j = JSON.stringify(st); if (j === sessieLaatste) return; sessieLaatste = j; sPut('staat', st);
+  }
+  setInterval(sessieStaat, 3000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { sessieStaat(); if (res && !/\(voorbeeld\)/.test(bestandsnaam)) sPut('tekst', { naam: bestandsnaam, tekst: res.regels.join('\n'), gewijzigd }); } });
+  window.addEventListener('pagehide', sessieStaat);
+  (async () => {
+    const t = await sGet('tekst'); if (!t || !t.tekst) return;
+    laadTekst(t.tekst, t.naam); gewijzigd = !!t.gewijzigd;
+    const st = await sGet('staat');
+    if (st && st.naam === t.naam) {
+      if (Array.isArray(st.vis) && st.vis.length === vis.length) { vis = st.vis.slice(); bouwToolLijst(); }
+      if (st.selTool) { const i = toolGrp.indexOf(st.selTool); if (i >= 0) kiesTool(i); }
+      const zetView = () => { if (st.view) { Object.assign(view, st.view); tekenen(); } };
+      zetView(); setTimeout(zetView, 400); setTimeout(zetView, 1200);   // de indeling zet het beeld soms nog even opnieuw passend
+      if (st.selLine && st.selLine <= res.nLines) kiesRegel(st.selLine, true, null, null, true);
+      tekenen();
+    }
+    status('Vorige sessie hersteld: ' + t.naam, true);
+  })();
   window.__ncinsight = { laadTekst, get res() { return res; }, kiesTool, kiesRegel, view, tekenen, fitAlles, scrollNaarRegel, get selLine() { return selLine; } };
 })();
 
