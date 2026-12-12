@@ -26,7 +26,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 .tn{overflow:hidden;text-overflow:ellipsis}
 #view{flex:1;position:relative;min-width:0;background:#10121a}
 #cv{position:absolute;inset:0;cursor:crosshair;touch-action:none}
-#info{position:absolute;top:8px;left:8px;max-width:min(430px,86%);display:none;background:rgba(24,27,37,.93);border:1px solid #3d4c6c;border-radius:4px;padding:6px 9px;font-size:12px;line-height:1.5;z-index:3}
+#info{position:absolute;top:8px;left:8px;max-width:min(430px,86%);display:none;background:rgba(24,27,37,.93);border:1px solid #3d4c6c;border-radius:4px;padding:6px 9px;font-size:12px;line-height:1.5;z-index:6}
 #info .kop{cursor:move;touch-action:none;user-select:none;display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:2px}
 #info button{background:none;border:0;color:#9aa7c7;font-size:15px;cursor:pointer;padding:0 2px}
 #info .chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:3px 0}
@@ -140,7 +140,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 09:56</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 11:24</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -987,6 +987,8 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 
   let res = null;                 // parseNC-resultaat
   let selTool = -1;               // -1 = alle tools
+  let toolGrp = [];               // groepssleutel per tool (nr + naam zonder (2e))
+  const inSel = t => selTool >= 0 && toolGrp[t] === toolGrp[selTool];
   let selSec = -1;                // -1 = alle vlakken
   let vis = [];                   // per tool: getekend ja/nee (bolletje)
   let selLine = 0;
@@ -1016,7 +1018,10 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     const bew = behoud ? bewaarStaat() : null;
     NCParser.zetKeer($('keer').checked);
     res = NCParser.parseNC(tekst);
+    // dezelfde tool die opnieuw wordt opgeroepen ("T21 … (2e)") hoort bij dezelfde groep: zelfde kleur en samen te kiezen
+    toolGrp = res.tools.map(t => String(t.nr) + '|' + String(t.naam || '').replace(/\s*\(\d+e\)\s*$/i, '').toUpperCase().trim());
     toolKleur = res.tools.map((t, i) => kleurVoor(i));
+    toolKleur = toolKleur.map((k, i) => toolKleur[toolGrp.indexOf(toolGrp[i])]);
     vis = res.tools.map(() => true);
     res.tools.forEach(t => { const o = diaOv[diaSleutel(t)]; if (o > 0) { t.diameter = o; t.diaHand = true; } });
     gatMap = new Map();
@@ -1143,7 +1148,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     const el = $('tools'); el.innerHTML = '';
     const mk = (idx, kleur, tekst, aan, bolKlik) => {
       const d = document.createElement('div');
-      d.className = 'tool' + (idx === selTool ? ' sel' : '') + (aan ? '' : ' uit');
+      d.className = 'tool' + (idx >= 0 && inSel(idx) ? ' sel' : '') + (aan ? '' : ' uit');
       d.innerHTML = `<span class="dot" style="${aan ? 'background:' + kleur : 'border:2px solid ' + kleur}"></span><span class="tn"></span>`;
       d.querySelector('.tn').textContent = tekst;
       d.addEventListener('click', () => kiesTool(idx));
@@ -1162,6 +1167,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   }
   function kiesTool(i) {
     selTool = i; selSec = -1; stopSim();
+    if (i >= 0) res.tools.forEach((t, k) => { if (toolGrp[k] === toolGrp[i]) vis[k] = true; });
     if (i >= 0) { vis[i] = true; selLine = res.tools[i].regel; if (codeEl.clientHeight > 0) codeEl.scrollTop = Math.max(0, (selLine - 1) * ROW - codeEl.clientHeight / 3); }
     bouwToolLijst(); bouwVlakChips();
     renderCode(); tekenen();
@@ -1170,7 +1176,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     const el = $('vlakken'); el.innerHTML = '';
     if (selTool < 0) return;
     const lijst = new Map();
-    for (let i = res.tools[selTool].segStart; i < res.tools[selTool].segEnd; i++) {
+    for (let ti = 0; ti < res.tools.length; ti++) if (inSel(ti)) for (let i = res.tools[ti].segStart; i < res.tools[ti].segEnd; i++) {
       const s = res.meta[i].sec;
       lijst.set(s, (lijst.get(s) || 0) + 1);
     }
@@ -1191,7 +1197,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     }
   }
   function secOk(m) {
-    if (selTool < 0 || m.tool !== selTool || selSec < 0) return true;
+    if (selTool < 0 || !inSel(m.tool) || selSec < 0) return true;
     const a = res.secties[selSec].naam, b = res.secties[m.sec].naam;
     return m.sec === selSec || (a && a === b);
   }
@@ -1347,7 +1353,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     if ($('swath').checked) {
       for (let t = 0; t < aantal; t++) {
         const tl = res.tools[t];
-        if (!vis[t] || !(tl.diameter > 0) || (selTool >= 0 && t !== selTool)) continue;
+        if (!vis[t] || !(tl.diameter > 0) || (selTool >= 0 && !inSel(t))) continue;
         ctx.beginPath();
         for (let i = tl.segStart; i < tl.segEnd; i++) {
           const m = res.meta[i];
@@ -1357,25 +1363,25 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
         }
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         ctx.lineWidth = Math.max(1, tl.diameter * view.scale);
-        ctx.strokeStyle = hsl(toolKleur[t], selTool === t ? 0.28 : 0.16);
+        ctx.strokeStyle = hsl(toolKleur[t], inSel(t) ? 0.28 : 0.16);
         ctx.stroke();
         ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
       }
     }
-    for (let t = 0; t < aantal; t++) if (vis[t] && t !== selTool) doeTool(t, selTool >= 0 ? 1 : 0);
-    if (selTool >= 0 && vis[selTool]) doeTool(selTool, 2);
+    for (let t = 0; t < aantal; t++) if (vis[t] && !inSel(t)) doeTool(t, selTool >= 0 ? 1 : 0);
+    if (selTool >= 0) for (let t = 0; t < aantal; t++) if (inSel(t) && vis[t]) doeTool(t, 2);
     const alle = selTool < 0;
 
     // gaten
     if ($('gaten').checked) {
       const reps = gatReps();
       // gekozen tool als laatste tekenen, zodat zijn cirkels bovenop liggen
-      const gatVolgorde = selTool >= 0 ? res.gaten.filter(x => x.tool !== selTool).concat(res.gaten.filter(x => x.tool === selTool)) : res.gaten;
+      const gatVolgorde = selTool >= 0 ? res.gaten.filter(x => !inSel(x.tool)).concat(res.gaten.filter(x => inSel(x.tool))) : res.gaten;
       for (const g of gatVolgorde) {
         if (!vis[g.tool]) continue;
         projectie(g.x, g.y, g.z, p0);
         const isRep = reps.has(g.i);
-        const opLicht = selTool >= 0 && g.tool === selTool, gedimd = selTool >= 0 && !opLicht;
+        const opLicht = selTool >= 0 && inSel(g.tool), gedimd = selTool >= 0 && !opLicht;
         const zacht = selTool < 0;   // geen tool gekozen: gaten wat minder nadrukkelijk
         ctx.strokeStyle = hsl(toolKleur[g.tool], gedimd ? 0.4 : zacht ? 0.6 : 1);
         ctx.lineWidth = opLicht ? 3 : zacht ? 1.1 : 1.2;
@@ -1417,7 +1423,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
           ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke();
         }
         ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
-        if ((gatMap.get(g.k) || []).length > 1 && isRep && (g.tool === selTool || (selGat >= 0 && res.gaten[selGat].k === g.k))) {
+        if ((gatMap.get(g.k) || []).length > 1 && isRep && (inSel(g.tool) || (selGat >= 0 && res.gaten[selGat].k === g.k))) {
           ctx.fillStyle = '#ffd9f4'; ctx.font = '10px sans-serif'; ctx.fillText('×' + gatMap.get(g.k).length, p0[0] + 5, p0[1] - 4);
         }
       }
@@ -1570,7 +1576,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       if (!vis[g.tool]) return;
       const sl = g.k + '@' + Math.round(g.x * 2) + '|' + Math.round(g.y * 2) + '|' + Math.round(g.z * 2);   // per aanboorpunt (ook aan de andere kant op dezelfde hartlijn)
       const h = rep.get(sl);
-      if (h === undefined || (g.tool === selTool && res.gaten[h].tool !== selTool)) rep.set(sl, i);
+      if (h === undefined || (inSel(g.tool) && !inSel(res.gaten[h].tool))) rep.set(sl, i);
     });
     return new Set(rep.values());
   }
@@ -1644,6 +1650,12 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     if (ay >= az) return y >= 0 ? 'Y+' : 'Y-';
     return z >= 0 ? 'Z+' : 'Z-';
   }
+  // standaardplek van het infovenster: links boven, in volledig beeld onder de knoppenbalk (nooit erachter)
+  function infoPlek(el) {
+    if (el.dataset.versleept) return;
+    el.style.left = '';
+    el.style.top = $('app').classList.contains('full') ? Math.max(8, Math.round($('mini').getBoundingClientRect().bottom - $('view').getBoundingClientRect().top + 6)) + 'px' : '';
+  }
   // infovenster verschuifbaar (slepen aan de titelbalk, muis of vinger)
   let sleep = null;
   function maakSleepbaar() {
@@ -1716,7 +1728,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       }
     }
     if (par.length) h += `<div class="code">${par.map(([n, q]) => `<div class="ed" data-n="${n}">${e(q)}</div>`).join('')}</div>`;
-    el.innerHTML = h; el.style.display = 'block'; el.classList.remove('klein'); if (!el.dataset.versleept) { el.style.left = ''; el.style.top = ''; } maakSleepbaar();
+    el.innerHTML = h; el.style.display = 'block'; el.classList.remove('klein'); infoPlek(el); maakSleepbaar();
     el.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
       const n = parseInt(b.dataset.gi, 10); selGat = n; kiesRegel(res.gaten[n].line, true, null, n);
     }));
@@ -1742,7 +1754,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     h += rij('Machine begin', e(xyz(beg)));
     h += rij('Nulpunt', e(xyz(n)));
     h += rij('Tool boort naar', boortNaar(Mm));
-    el.innerHTML = h; el.style.display = 'block'; el.classList.remove('klein'); if (!el.dataset.versleept) { el.style.left = ''; el.style.top = ''; } maakSleepbaar();
+    el.innerHTML = h; el.style.display = 'block'; el.classList.remove('klein'); infoPlek(el); maakSleepbaar();
     $('infoX').addEventListener('click', () => { el.style.display = 'none'; });
   }
 
@@ -1937,7 +1949,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     }
     const aantal = res.gaten.filter(g => g.line === n).length;
     if (aantal) h += rij('Gaten op deze regel', aantal);
-    el.innerHTML = h; el.style.display = 'block'; el.classList.remove('klein'); if (!el.dataset.versleept) { el.style.left = ''; el.style.top = ''; } maakSleepbaar();
+    el.innerHTML = h; el.style.display = 'block'; el.classList.remove('klein'); infoPlek(el); maakSleepbaar();
     $('infoX').addEventListener('click', () => { el.style.display = 'none'; });
   }
   function kiesRegel(n, scroll, seg, gat) {
@@ -1960,7 +1972,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     for (let k = 0; k < 5000; k++) {
       n += d; if (n < 1 || n > res.nLines) return;
       if (res.eerste.has(n)) {
-        if (selTool >= 0 && res.meta[res.eerste.get(n)].tool !== selTool) continue;
+        if (selTool >= 0 && !inSel(res.meta[res.eerste.get(n)].tool)) continue;
         kiesRegel(n, true); return;
       }
     }
@@ -2168,7 +2180,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     if (!res) return;
     const lijst = [];
     for (let i = 0; i < res.meta.length; i++) {
-      if (selTool >= 0 ? res.meta[i].tool !== selTool : !vis[res.meta[i].tool]) continue;
+      if (selTool >= 0 ? !inSel(res.meta[i].tool) : !vis[res.meta[i].tool]) continue;
       const l = res.meta[i].line; if (lijst[lijst.length - 1] !== l) lijst.push(l);
     }
     if (!lijst.length) return;
