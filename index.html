@@ -51,6 +51,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 #app.full.t-code #codeWrap{display:flex;position:fixed;left:0;right:0;bottom:0;width:100%;height:var(--codeH,42dvh);z-index:8;order:0;border-top:2px solid #3d4c6c}
 #app.full.t-tools #view{bottom:42vh;bottom:42dvh;height:auto}
 #app.full.t-code #view{bottom:var(--codeH,42dvh);height:auto}
+#app.full.t-code.bwkMode #view{bottom:0}
 #app.full #main{display:block}
 #app.full #view{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;z-index:5;order:0}
 #recentLijst{display:none;position:fixed;z-index:60;left:8px;top:48px;width:min(420px,calc(100% - 16px));max-height:60vh;overflow:auto;background:#1c1f29;border:1px solid #3d4c6c;border-radius:6px;box-shadow:0 6px 24px #000a}
@@ -140,7 +141,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 11:56</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 12:01</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -2025,7 +2026,9 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   function openEdit(n) {
     if (!res || n < 1 || n > res.nLines) return;
     editN = n; selLine = n; renderCode(); tekenen();
-    $('editBar').style.display = 'flex'; $('editNr').textContent = 'Regel ' + n; scrollNaarRegel(n);
+    if ($('app').classList.contains('full') && !$('app').classList.contains('t-code')) $('app').classList.add('t-code');   // in volledig beeld de code erbij openen
+    $('editBar').style.display = 'flex'; $('editNr').textContent = 'Regel ' + n;
+    vvPaneel(true); scrollNaarRegel(n);   // paneel boven het toetsenbord
     const inp = $('editInp'); inp.value = res.regels[n - 1]; inp.focus(); inp.select();
   }
   function sluitEdit() {
@@ -2094,10 +2097,12 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     const wrap = $('codeWrap'), app = $('app'), vv = window.visualViewport;
     if (!aan || !vv || window.innerWidth > 820) { wrap.style.cssText = ''; app.classList.remove('bwkMode'); return; }
     app.classList.add('bwkMode');
-    wrap.style.cssText = `position:fixed;left:0;right:0;top:${vv.offsetTop}px;height:${vv.height}px;width:100%;bottom:auto;z-index:40;display:flex`;
+    // in volledig beeld: paneel bovenin het zichtbare deel (boven het toetsenbord), zodat de tekening eronder zichtbaar blijft
+    const hh = app.classList.contains('full') ? Math.max(170, Math.round(vv.height * 0.55)) : vv.height;
+    wrap.style.cssText = `position:fixed;left:0;right:0;top:${vv.offsetTop}px;height:${hh}px;width:100%;bottom:auto;z-index:40;display:flex`;
     if (editN) { scrollNaarRegel(editN); renderCode(); }
   }
-  if (window.visualViewport) ['resize', 'scroll'].forEach(ev => window.visualViewport.addEventListener(ev, () => { if (inlineRij) vvPaneel(true); }));
+  if (window.visualViewport) ['resize', 'scroll'].forEach(ev => window.visualViewport.addEventListener(ev, () => { if (inlineRij || editN) vvPaneel(true); }));
   function inlineStart(rij, x, y) {
     const n = parseInt(rij.dataset.n, 10); let tx = rij.querySelector('.tx');
     inlineRij = rij; editN = n;
