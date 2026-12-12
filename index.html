@@ -153,7 +153,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 19:50</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 19:59</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -2390,7 +2390,9 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     }
     if (!lijst.length) return;
     sim.lijst = lijst;
-    let k = lijst.indexOf(selLine); sim.idx = k >= 0 && k < lijst.length - 1 ? k : 0;
+    // start vanaf de aangeklikte regel; heeft die zelf geen beweging, dan vanaf de eerstvolgende regel met beweging
+    let k = selLine ? lijst.findIndex(l => l >= selLine) : -1;
+    sim.idx = k >= 0 && !(k === lijst.length - 1 && lijst[k] === selLine) ? k : 0;
     if (sim.wisPunt && sim.wisPunt.idx < lijst.length) sim.idx = sim.wisPunt.idx;   // na een wisselstop: verder met de volgende tool
     if (!sim.snelGezet) { $('snel').value = 1; sim.snelGezet = true; }   // alleen de eerste keer op de laagste snelheid; daarna blijft de gekozen stand staan
     if (sim.wisPunt && sim.viewVoor) Object.assign(view, sim.viewVoor);
