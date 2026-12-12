@@ -140,7 +140,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 09:45</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 09:52</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -156,8 +156,8 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="main">
   <div id="tools"></div>
   <div id="view"><canvas id="cv"></canvas><div id="info"></div><div id="recentLijst"></div><div id="toast"></div>
-   <div id="mini"><button id="mX" title="Volledig beeld sluiten">✕</button><button data-m="tools">Tools</button><button data-m="code">Code</button><button data-m="ijl">Ijl</button><button data-m="gaten">Gaten</button><button data-m="swath" title="Freesbaan tonen (breedte van de tool)">Freesbaan</button><button data-m="3D">3D</button><button data-m="boven">Boven</button><button data-m="voor">Voor</button><button data-m="rechts">Rechts</button><button data-m="fit">⤢</button><button data-m="pivot">⌖</button><button data-m="pivotwis" style="display:none">⌖✕</button></div>
-   <div id="leeg"><div><div style="font-size:18px;margin-bottom:8px">NCInsight – Toon baan</div>Sleep een NC-bestand (Heidenhain, Siemens, Fanuc, Okuma of ISO) hierheen,<br>of kies “Bestand openen” / “Tekst plakken”.<br><small>Het bestand blijft in je browser; er wordt niets verstuurd.</small></div></div>
+   <div id="mini"><button id="mX" title="Volledig beeld sluiten">✕</button><button data-m="open" title="NC-bestand openen">📂 Open</button><button data-m="recent" title="Recent geopende bestanden">🕘 Recent</button><button data-m="tools">Tools</button><button data-m="code">Code</button><button data-m="ijl">Ijl</button><button data-m="gaten">Gaten</button><button data-m="swath" title="Freesbaan tonen (breedte van de tool)">Freesbaan</button><button data-m="3D">3D</button><button data-m="boven">Boven</button><button data-m="voor">Voor</button><button data-m="rechts">Rechts</button><button data-m="fit">⤢</button><button data-m="pivot">⌖</button><button data-m="pivotwis" style="display:none">⌖✕</button></div>
+   <div id="leeg"><div><div style="font-size:18px;margin-bottom:8px">NCInsight – Toon baan</div>Sleep een NC-bestand (Heidenhain, Siemens, Fanuc, Okuma of ISO) hierheen,<br>of kies “Bestand openen” / “Tekst plakken” (in volledig beeld: 📂 Open / 🕘 Recent).<br><small>Het bestand blijft in je browser; er wordt niets verstuurd.</small></div></div>
   </div>
   <div id="codeWrap"><div id="codeGrip" title="Sleep om groter/kleiner te maken"><i></i></div><div id="codeKop">NC-code <span style="color:#667">· lang drukken of dubbelklik = regel aanpassen · sleep over de nummers = meerdere regels</span>
    <span style="float:right"><button id="herstel" style="display:none">↩ Origineel</button> <button id="kopieer">📋 Kopieer</button> <button id="bewaar">💾 Bewaar</button></span></div>
@@ -2197,11 +2197,12 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     document.querySelectorAll('#mini [data-m="gaten"]').forEach(b => b.classList.toggle('on', $('gaten').checked));
     document.querySelectorAll('#mini [data-m="swath"]').forEach(b => b.classList.toggle('on', $('swath').checked));
   }
-  function volledig(aan) {
+  function volledig(aan, start) {
     volAan = aan;
+    if (!start) { try { localStorage.setItem('ncinsight-vol', aan ? '1' : '0'); } catch (e) {} }
     $('app').classList.toggle('full', aan);
     if (!aan) $('app').classList.remove('t-tools', 't-code');
-    if (aan) {
+    if (aan && !start) {
       try { const r = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (r && r.catch) r.catch(() => {}); } catch (e) {}
     } else {
       try { if (document.fullscreenElement) { const r = document.exitFullscreen(); if (r && r.catch) r.catch(() => {}); } } catch (e) {}
@@ -2211,8 +2212,11 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   }
   $('vol').addEventListener('click', () => volledig(!volAan));
   $('mX').addEventListener('click', () => volledig(false));
+  // standaard openen in volledig beeld, tenzij je het de vorige keer zelf hebt gesloten
+  { let v = '1'; try { v = localStorage.getItem('ncinsight-vol') || '1'; } catch (e) {} if (v !== '0') volledig(true, true); }
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && volAan) volledig(false); });
-  document.querySelectorAll('#mini [data-m]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#mini [data-m]').forEach(b => b.addEventListener('click', ev => {
+    ev.stopPropagation();
     const m = b.dataset.m;
     if (m === 'ijl') { $('ijl').checked = !$('ijl').checked; $('ijl').dispatchEvent(new Event('change')); }
     else if (m === 'gaten') { $('gaten').checked = !$('gaten').checked; $('gaten').dispatchEvent(new Event('change')); }
@@ -2229,6 +2233,8 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
         renderCode(); tekenen();
       }, 80);
     }
+    else if (m === 'open') $('open').click();
+    else if (m === 'recent') { if ($('recentLijst').style.display === 'block') $('recentLijst').style.display = 'none'; else recentToon(); }
     else if (m === 'fit') $('fit').click();
     else if (m === 'pivot') pivotKies();
     else if (m === 'pivotwis') pivotWis();
@@ -2278,6 +2284,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   }
   async function recentToon() {
     const el = $('recentLijst'); el.innerHTML = '<div class="rk">Laden…</div>'; el.style.display = 'block';
+    el.style.top = $('app').classList.contains('full') ? Math.round($('mini').getBoundingClientRect().bottom + 8) + 'px' : '';   // onder de knoppenbalk
     const lijst = await recentLijst();
     if (lijst === null) { el.innerHTML = '<div class="rk">Recente bestanden kunnen in deze browser niet worden bewaard.</div>'; return; }
     if (!lijst.length) { el.innerHTML = '<div class="rk">Nog geen recente bestanden. Open of plak een programma, dan komt het hier te staan.</div>'; return; }
