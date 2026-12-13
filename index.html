@@ -163,7 +163,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v13-12 12:26</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v13-12 13:40</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -2095,6 +2095,11 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   const stand = { boven: [0, 90], voor: [0, 0], rechts: [-90, 0], iso: [-30, 28] };
   document.querySelectorAll('[data-stand]').forEach(b => b.addEventListener('click', () => {
     const s = stand[b.dataset.stand];
+    if (b.dataset.stand === 'iso' && res) {   // 3D-knop: ook de oplichting (klik/tool) wissen
+      dimLijn = false; extraAct.clear();
+      if (selTool >= 0) { selTool = -1; bouwToolLijst(); bouwVlakChips(); }
+      $('info').style.display = 'none'; infoFabZet(); renderCode();
+    }
     view.yaw = s[0] * Math.PI / 180; view.pitch = s[1] * Math.PI / 180; view.roll = 0; opAs = 2; fitAlles(); tekenen();
   }));
   // 90°-stappen om het nulpunt (0,0,0) van de machine; het nulpunt blijft op dezelfde plek op het scherm staan
