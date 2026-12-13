@@ -163,7 +163,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v13-12 15:44</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v13-12 17:15</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -1999,7 +1999,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     let h = `<div class="kop"><b>${e('T' + t.nr + (t.naam ? ' ' + t.naam : '') + (t.herhaling > 1 ? ' (' + t.herhaling + 'e)' : ''))}</b><button id="infoX">✕</button></div>`;
     h += rij('Regel', m.line + ' · ' + soort);
     h += `<div class="code ed" data-n="${m.line}" title="Lang drukken of dubbelklikken = regel aanpassen">${e((res.regels[m.line - 1] || '').trim())}</div>`;
-    if (sec.naam) h += rij('Vlak', e(sec.naam));
+    if (sec.cpl || sec.naam) h += rij('Vlak', e(sec.cpl || sec.naam));
     if (sec.detail && !(sec.naam && sec.detail.includes(sec.naam))) h += rij('Plane', e(sec.detail));
     h += rij('Begin (vlak)', e(xyz(naarProg(beg))));
     h += rij('Eind (vlak)', e(xyz(naarProg(eind))));
@@ -2272,6 +2272,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     tekenen();
     if (zonderInfo) { selGat = -1; $('info').style.display = 'none'; }   // tik op een coderegel: geen infovenster
     else if (gat != null && gat >= 0) toonGatInfo(gat);
+    else if (seg != null && seg >= 0 && (gat = res.gaten.findIndex(g => g.line === res.meta[seg].line && g.tool === res.meta[seg].tool)) >= 0) { selGat = gat; toonGatInfo(gat); }   // baan van een gat aangeklikt: gat + actieve cyclus tonen
     else {
       if (seg == null) selGat = -1; toonInfo(seg != null ? seg : res.eerste.has(n) ? res.laatste.get(n) : -1);
       if (seg == null) toonCyclusInfo(n);
