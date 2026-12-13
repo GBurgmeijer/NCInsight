@@ -163,7 +163,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v13-12 14:46</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v13-12 15:44</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -1248,6 +1248,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     const el = $('tools'); el.innerHTML = '';
     const mk = (idx, kleur, tekst, aan, bolKlik) => {
       const d = document.createElement('div');
+      d.dataset.idx = idx;
       d.className = 'tool' + (idx >= 0 && inSel(idx) ? ' sel' : '') + (aan ? '' : ' uit');
       d.innerHTML = `<span class="dot" style="${aan ? 'background:' + kleur : 'border:2px solid ' + kleur}"></span><span class="tn"></span>`;
       d.querySelector('.tn').textContent = tekst;
@@ -1276,7 +1277,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     if (i >= 0) { vis[i] = true; selLine = res.tools[i].regel; if (codeEl.clientHeight > 0) codeEl.scrollTop = Math.max(0, (selLine - 1) * ROW - codeEl.clientHeight / 3); }
     bouwToolLijst(); bouwVlakChips();
     renderCode(); tekenen();
-    scrollToolRij(document.querySelector('#tools .tool.sel'));   // gekozen tool zichtbaar in de lijst
+    scrollToolRij(document.querySelector('#tools .tool[data-idx="' + i + '"]') || document.querySelector('#tools .tool.sel'));   // gekozen tool zichtbaar in de lijst
   }
   function bouwVlakChips() {
     const el = $('vlakken'); el.innerHTML = '';
