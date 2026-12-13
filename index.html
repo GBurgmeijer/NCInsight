@@ -154,7 +154,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v13-12 09:39</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v13-12 09:44</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -1418,6 +1418,10 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     // draaipunt = midden van de echte bewerkingen, zodat verre ijlgangpunten het beeld niet laten zwaaien
     view.cx = (kb[0][0] + kb[1][0]) / 2; view.cy = (kb[0][1] + kb[1][1]) / 2; view.cz = (kb[0][2] + kb[1][2]) / 2;
     view.ox = view.oy = 0; pivot = null; zetPivotKnop();
+    // volledig beeld: de knoppenbalk ligt over de tekening; passend maken in het deel eronder
+    let bovenRuimte = 0;
+    try { if ($('app').classList.contains('full')) { const mb = $('mini').getBoundingClientRect(), vb = $('view').getBoundingClientRect(); if (mb.height > 0) bovenRuimte = Math.max(0, Math.min(H * 0.6, mb.bottom - vb.top + 6)); } } catch (e) {}
+    const Hn = H - bovenRuimte;
     // schaal: alle hoekpunten van de bounding box projecteren; ijlgang mag buiten beeld vallen als hij ver weg ligt
     view.scale = 1;
     const kader = b => {
@@ -1425,13 +1429,14 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       for (const x of [b[0][0], b[1][0]]) for (const y of [b[0][1], b[1][1]]) for (const z of [b[0][2], b[1][2]]) {
         projectie(x, y, z, o); m[0] = Math.max(m[0], Math.abs(o[0] - W / 2)); m[1] = Math.max(m[1], Math.abs(o[1] - H / 2));
       }
-      return Math.min((W * 0.44) / m[0], (H * 0.44) / m[1]);
+      return Math.min((W * 0.44) / m[0], (Hn * 0.44) / m[1]);
     };
     view.scale = kader(kb);
     // past alles (inclusief ijlgang) niet kleiner dan 55% van die schaal? Dan alles tonen, anders alleen de bewerkingen
     const sv = kader(vol);
     if (sv >= view.scale * 0.55) view.scale = Math.min(view.scale, sv); else view.scale = Math.min(view.scale, Math.max(sv, view.scale * 0.55));
     if (!isFinite(view.scale) || view.scale <= 0) view.scale = 0.2;
+    view.oy = bovenRuimte / 2;   // tekening in het midden van het vrije deel onder de knoppen
     fitSchaal = view.scale;   // referentie voor de grootte van de gatcirkels bij in- en uitzoomen
   }
 
