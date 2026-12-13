@@ -163,7 +163,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v13-12 13:40</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v13-12 14:28</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -2551,22 +2551,23 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
         sim.vorigeTool = g;
       }
       if (!sim.sub) {   // nieuwe regel: lange banen in stukjes opdelen zodat de frees over de baan beweegt
-        sim.sub = 1; sim.N = 1;
+        sim.sub = 1; sim.N = 1; sim.px = 0;
         if (res.eerste.has(l)) {
           const a = res.eerste.get(l), b = res.laatste.get(l), s = res.segs, p = [0, 0, 0], q = [0, 0, 0]; let px = 0;
           for (let i = a; i <= b; i++) { projectie(s[i*6], s[i*6+1], s[i*6+2], p); projectie(s[i*6+3], s[i*6+4], s[i*6+5], q); px += Math.hypot(q[0]-p[0], q[1]-p[1]); }
-          sim.N = px > 30 ? Math.min(40, Math.ceil(px / 10)) : 1;
+          sim.N = px > 30 ? Math.min(40, Math.ceil(px / 10)) : 1; sim.px = px;
         }
       }
       const t = sim.sub / sim.N;
       sim.deel = { n: l, t };
       if (sim.sub === 1) kiesRegel(l, true, null, null, true); else tekenen();
       if (res.eerste.has(l)) { const tt = res.tools[res.meta[res.eerste.get(l)].tool]; $('simTool').textContent = toolLabel(tt); }
-      const vertraging = Math.max(5, 600 / Math.pow(1.5, parseInt($('snel').value, 10)));
-      if (sim.sub < sim.N) { sim.sub++; sim.timer = setTimeout(tik, Math.max(16, vertraging / sim.N * 1.5)); return; }
+      // tijd per regel groeit met de lengte op het scherm: korte boogstukjes gaan niet trager dan lange rechte banen
+      const vertraging = Math.max(5, 600 / Math.pow(1.5, parseInt($('snel').value, 10))) * Math.min(2, Math.max(0.12, (sim.px || 0) / 40));
+      if (sim.sub < sim.N) { sim.sub++; sim.timer = setTimeout(tik, Math.max(16, vertraging / sim.N)); return; }
       sim.sub = 0;
       if (++sim.idx >= sim.lijst.length) { stopSim(); return; }
-      sim.timer = setTimeout(tik, vertraging);
+      sim.timer = setTimeout(tik, sim.N > 1 ? 0 : vertraging);   // opgedeelde baan: de tijd is al in de stukjes verbruikt, dus geen extra pauze aan het eind
     };
     sim.sub = 0;
     tik();
