@@ -154,7 +154,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v12-12 22:49</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v13-12 09:39</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -1965,9 +1965,8 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     h += `<div class="code ed" data-n="${m.line}" title="Lang drukken of dubbelklikken = regel aanpassen">${e((res.regels[m.line - 1] || '').trim())}</div>`;
     if (sec.naam) h += rij('Vlak', e(sec.naam));
     if (sec.detail && !(sec.naam && sec.detail.includes(sec.naam))) h += rij('Plane', e(sec.detail));
-    h += rij('Programma (vlak)', e(xyz(naarProg(eind))));
-    h += rij('Machine eind', e(xyz(eind)));
-    h += rij('Machine begin', e(xyz(beg)));
+    h += rij('Begin (vlak)', e(xyz(naarProg(beg))));
+    h += rij('Eind (vlak)', e(xyz(naarProg(eind))));
     h += rij('Nulpunt', e(xyz(n)));
     h += rij('Tool boort naar', boortNaar(Mm));
     // dezelfde beweging in meer regels/tools (zelfde begin- en eindpunt): laten zien en direct kunnen kiezen
