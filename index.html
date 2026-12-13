@@ -50,8 +50,8 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 #bar button.on{background:#7a2b6d;border-color:#b24aa3}
 #infoFab{position:absolute;right:8px;bottom:8px;z-index:7;width:42px;height:42px;border-radius:21px;background:rgba(30,40,62,.9);border:1px solid #3d4c6c;color:#9fc0ff;font-size:22px;line-height:1;cursor:pointer;padding:0}
 #zBox{position:absolute;top:6px;left:6px;z-index:3;pointer-events:none;background:rgba(30,40,62,.88);border:1px solid #3d4c6c;border-radius:4px;padding:5px 9px;color:#7fe3a0;font:600 15px ui-monospace,Consolas,monospace}
-#mini{display:none;position:absolute;top:6px;right:6px;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 12px);z-index:4}
-#mini button{background:rgba(30,40,62,.88);color:#e6e9f2;border:1px solid #3d4c6c;border-radius:4px;padding:7px 10px;font:inherit;cursor:pointer}
+#mini{display:none;position:absolute;top:6px;right:6px;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 12px);z-index:4;font-size:12px}
+#mini button{background:rgba(30,40,62,.88);color:#e6e9f2;border:1px solid #3d4c6c;border-radius:4px;padding:5px 6px;font:inherit;cursor:pointer}
 #mini button.on{background:#1f9d55;border-color:#2fbf6c}
 #app.full #mini{display:flex}
 #app.simaan #mini>*:not([data-m=sim]):not([data-m=m1]):not([data-m=simsluit]):not(#snelM):not(#simTool):not(.simBr){display:none!important}
@@ -163,7 +163,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v13-12 14:38</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v13-12 14:46</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
