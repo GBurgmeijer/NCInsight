@@ -141,7 +141,9 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 #stlDlg{display:none;position:fixed;left:0;right:0;top:0;z-index:50;justify-content:center;pointer-events:none}
 #stlDlg.aan{display:flex}
 #stlDlg .box{pointer-events:auto;background:rgba(27,32,48,.96);border:1px solid #3d4c6c;border-radius:8px;padding:12px;width:min(340px,94vw);max-height:92dvh;overflow:auto;margin-top:6px}
-#stlDlg .tt{font-weight:600;margin-bottom:8px}
+#stlDlg .tt{font-weight:600;margin-bottom:8px;touch-action:none;cursor:move;user-select:none}
+#codeWrap.vlakModus #codeBody,#codeWrap.vlakModus #zoekBar,#codeWrap.vlakModus #bereikBar{display:none}
+#codeWrap.vlakModus #vlakTxt{max-height:none!important;flex:1}
 #stlDlg .box.klein>*:not(.tt){display:none}
 #stlDlg .box.klein .tt{margin-bottom:0}
 #stlDlg .box.klein{position:fixed;left:6px;bottom:190px;width:auto;margin:0;padding:8px 12px}
@@ -192,7 +194,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 17:07</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 17:19</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><button id="stlBtn" title="STL-model laden en uitlijnen">🧊 STL</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -1739,7 +1741,8 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     if (stlPik.meet) { const m = stlPik.meet; h.push('<div><span style="color:#8fa8ff">Meting</span> · <span style="color:#ff8a8a">ΔX ' + fm(m.b[0] - m.a[0]) + '</span> · <span style="color:#7dffa0">ΔY ' + fm(m.b[1] - m.a[1]) + '</span> · <span style="color:#8fa8ff">ΔZ ' + fm(m.b[2] - m.a[2]) + '</span> · <span style="color:#4de1ff">afstand ' + fm(m.d) + '</span></div>'); }
     const s = h.join(''); if (el.dataset.s !== s) { el.innerHTML = s; el.dataset.s = s; }
     el.style.display = s ? 'block' : 'none';
-    return !!s && $('codeWrap').offsetHeight > 30;
+    const zicht = !!s && $('codeWrap').offsetHeight > 30; $('codeWrap').classList.toggle('vlakModus', zicht);
+    return zicht;
   }
   function stlMerk() {
     if (!stl.tf) return; const o = [0, 0, 0], q = [0, 0, 0], paneel = stlTekst();
@@ -1878,7 +1881,21 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     $('stlDlg').classList.add('aan'); stlInfo(); tekenen();
   }
   $('stlBtn').addEventListener('click', stlOpen);
-  $('stlTt').addEventListener('click', () => { const k = $('stlDlg').querySelector('.box').classList.toggle('klein'); $('stlPijl').textContent = k ? '▴ uitklappen' : '▾ inklappen'; });
+  let stlTtVerschoven = false;
+  { // het titelbalkje (ook ingeklapt) is te verslepen, zodat het niets afdekt
+    const tt = $('stlTt'); let d = null;
+    tt.addEventListener('pointerdown', e => { const r = $('stlDlg').querySelector('.box').getBoundingClientRect(); d = { x: e.clientX, y: e.clientY, l: r.left, t: r.top }; stlTtVerschoven = false; try { tt.setPointerCapture(e.pointerId); } catch (er) {} });
+    tt.addEventListener('pointermove', e => {
+      if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!stlTtVerschoven && Math.abs(dx) + Math.abs(dy) < 8) return; stlTtVerschoven = true;
+      const b = $('stlDlg').querySelector('.box'), s = b.style; s.position = 'fixed'; s.margin = '0'; s.bottom = 'auto'; s.left = Math.max(0, Math.min(innerWidth - 80, d.l + dx)) + 'px'; s.top = Math.max(0, Math.min(innerHeight - 40, d.t + dy)) + 'px';
+    });
+    ['pointerup', 'pointercancel'].forEach(ev => tt.addEventListener(ev, () => { d = null; }));
+  }
+  $('stlTt').addEventListener('click', () => {
+    if (stlTtVerschoven) { stlTtVerschoven = false; return; }
+    const b = $('stlDlg').querySelector('.box'), k = b.classList.toggle('klein'); $('stlPijl').textContent = k ? '▴ uitklappen' : '▾ inklappen';
+    if (!k) { b.style.position = b.style.left = b.style.top = b.style.bottom = b.style.margin = ''; }   // uitgeklapt: weer op de standaardplek
+  });
   $('stlSluit').addEventListener('click', () => { $('stlDlg').classList.remove('aan'); stlPik.vlak = null; stlPik.meet = null; $('stlMeetInfo').textContent = ''; stlTekst(); if (stlPik.stap) stlPikZet(false); else tekenen(); });
   $('stlKies').addEventListener('click', () => $('stlFile').click());
   $('stlFile').addEventListener('change', async e => {
