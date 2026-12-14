@@ -194,7 +194,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 17:44</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 17:56</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><button id="stlBtn" title="STL-model laden en uitlijnen">🧊 STL</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -2440,6 +2440,30 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     const g = res.gaten[gi];
     return (gatMap.get(g.k) || [gi]).filter(i => vis[res.gaten[i].tool]);
   }
+  // draaipunt op het model: eerst een hoekpunt van het model dichtbij, anders een zichtbare baan of gat, anders het punt op het vlak onder de vinger
+  function stlDraaipunt(mx, my) {
+    const o = [0, 0, 0];
+    const R = 18; let best = null, bd = R * R;
+    const probeer = (x, y, z) => { projectie(x, y, z, o); const d = (o[0] - mx) ** 2 + (o[1] - my) ** 2; if (d < bd && (!occ.aan || occZicht(o[0], o[1], o[2]))) { bd = d; best = [x, y, z]; } };
+    if (stl.pos && stl.ea) { const wp = stlWPos(), ea = stl.ea, eb = stl.eb; for (let k = 0; k < ea.length; k++) { probeer(wp[ea[k]*3], wp[ea[k]*3+1], wp[ea[k]*3+2]); probeer(wp[eb[k]*3], wp[eb[k]*3+1], wp[eb[k]*3+2]); } }
+    const O0 = stl.tf(0, 0, 0); probeer(O0[0], O0[1], O0[2]);
+    if (best) return { p: best, soort: 'hoek' };
+    const gz = zoekGat(mx, my); if (gz >= 0) { const gg = res.gaten[gz]; projectie(gg.x, gg.y, gg.z, o); if (!occ.aan || occZicht(o[0], o[1], o[2])) return null; }
+    const hz = zoekSegment(mx, my); if (hz >= 0) { const s = res.segs, tt = lastT; projectie(s[hz*6] + tt * (s[hz*6+3] - s[hz*6]), s[hz*6+1] + tt * (s[hz*6+4] - s[hz*6+1]), s[hz*6+2] + tt * (s[hz*6+5] - s[hz*6+2]), o); if (!occ.aan || occZicht(o[0], o[1], o[2])) return null; }
+    // geen hoekpunt dichtbij: het punt op het vlak onder de vinger
+    const tw = stl.tw, nT = stl.nTri, cy = Math.cos(view.yaw), sy = Math.sin(view.yaw), cp = Math.cos(view.pitch), sp = Math.sin(view.pitch), cr = view.roll ? Math.cos(view.roll) : 1, sr = view.roll ? Math.sin(view.roll) : 0;
+    const pr = (x, y, z, q) => { x -= view.cx; y -= view.cy; z -= view.cz; const x1 = cy * x - sy * y, y1 = sy * x + cy * y, px = x1 * view.scale, py = -(z * cp + y1 * sp) * view.scale; q[0] = W / 2 + view.ox + px * cr - py * sr; q[1] = H / 2 + view.oy + px * sr + py * cr; q[2] = y1 * cp - z * sp; };
+    const a = [0, 0, 0], b = [0, 0, 0], c = [0, 0, 0]; let bz = Infinity, P = null;
+    for (let k = 0; k < nT; k++) {
+      const i = k * 9; pr(tw[i], tw[i+1], tw[i+2], a); pr(tw[i+3], tw[i+4], tw[i+5], b); pr(tw[i+6], tw[i+7], tw[i+8], c);
+      if ((a[0] < mx && b[0] < mx && c[0] < mx) || (a[0] > mx && b[0] > mx && c[0] > mx) || (a[1] < my && b[1] < my && c[1] < my) || (a[1] > my && b[1] > my && c[1] > my)) continue;
+      const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); if (Math.abs(d) < 1e-9) continue;
+      const l1 = ((b[1] - c[1]) * (mx - c[0]) + (c[0] - b[0]) * (my - c[1])) / d, l2 = ((c[1] - a[1]) * (mx - c[0]) + (a[0] - c[0]) * (my - c[1])) / d, l3 = 1 - l1 - l2;
+      if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue;
+      const z = l1 * a[2] + l2 * b[2] + l3 * c[2]; if (z < bz) { bz = z; P = [0, 1, 2].map(j => l1 * tw[i+j] + l2 * tw[i+3+j] + l3 * tw[i+6+j]); }
+    }
+    return P ? { p: P, soort: 'vlak' } : null;
+  }
   function klik(shift) {
     if (stlPik.stap) { stlPikKlik(mouse.x, mouse.y); return; }
     if (pivotModus && res) {   // het getoonde nulpunt is aan te tikken als draaipunt
@@ -2448,6 +2472,10 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
         pivot = lastNP.slice(); pivotModus = false; zetPivotKnop(); zetMini(); tekenen();
         status('Draaipunt op het nulpunt gelegd: machine X ' + pivot[0].toFixed(1) + '  Y ' + pivot[1].toFixed(1) + '  Z ' + pivot[2].toFixed(1), true); return;
       }
+    }
+    if (pivotModus && res && stl.aan && stl.tw && stl.p.tonen) {   // met een model in beeld: ook op het model zelf een draaipunt kiezen (hoek/rand, anders het vlak)
+      const sp = stlDraaipunt(mouse.x, mouse.y);
+      if (sp) { pivot = sp.p; pivotModus = false; zetPivotKnop(); zetMini(); tekenen(); status('Draaipunt vastgelegd op het model (' + sp.soort + '): machine X ' + sp.p[0].toFixed(1) + '  Y ' + sp.p[1].toFixed(1) + '  Z ' + sp.p[2].toFixed(1), true); return; }
     }
     let g = zoekGat(mouse.x, mouse.y);
     if (g >= 0 && !pivotModus && !shift) {
@@ -2484,7 +2512,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   }
   function pivotKies() {
     pivotModus = !pivotModus; zetPivotKnop(); zetMini();
-    status(pivotModus ? 'Tik op een baan of gat om het draaipunt daar vast te leggen.' : 'Draaipunt kiezen geannuleerd.', true);
+    status(pivotModus ? 'Tik op een baan, gat of (met een model in beeld) het model om het draaipunt daar vast te leggen.' : 'Draaipunt kiezen geannuleerd.', true);
   }
   function pivotWis() { pivot = null; pivotModus = false; zetPivotKnop(); zetMini(); tekenen(); status('Draaipunt gewist: er wordt om het midden van de baan gedraaid.', true); }
   $('pivot').addEventListener('click', () => {
