@@ -208,7 +208,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 20:12</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 20:17</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><button id="stlBtn" title="STL-model laden en uitlijnen">🧊 STL</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -1789,12 +1789,26 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     ctx.fillStyle = kl; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y + 0.5); ctx.restore();
   }
   const stlMaat = v => String(Math.round(Math.abs(v) * 100) / 100);
-  function stlTrap(a, b) {   // trap langs X (rood), Y (groen), Z (blauw) tussen a en b, elk met de eigen maat
-    const P = [[a[0], a[1], a[2]], [b[0], a[1], a[2]], [b[0], b[1], a[2]], [b[0], b[1], b[2]]], kl = ['#ff5a5a', '#5aff7a', '#6a8aff'], pp = P.map(q => { const r = [0, 0, 0]; projectie(q[0], q[1], q[2], r); return r; });
-    ctx.save(); ctx.lineWidth = 2.2; ctx.setLineDash([]); for (let k = 0; k < 3; k++) { ctx.strokeStyle = kl[k]; ctx.beginPath(); ctx.moveTo(pp[k][0], pp[k][1]); ctx.lineTo(pp[k+1][0], pp[k+1][1]); ctx.stroke(); } ctx.restore();
-    [['X', 0, b[0] - a[0], '#ff6b6b'], ['Y', 1, b[1] - a[1], '#6dff94'], ['Z', 2, b[2] - a[2], '#7f9bff']].forEach(([as, k, dv, c]) => {
-      if (Math.abs(dv) < 0.005 || Math.hypot(pp[k+1][0] - pp[k][0], pp[k+1][1] - pp[k][1]) < 30) return;
-      stlPil(as + ' ' + stlMaat(dv) + ' mm', (pp[k][0] + pp[k+1][0]) / 2, (pp[k][1] + pp[k+1][1]) / 2, c);
+  function stlCplFrame(n) {   // eerste CPL waarvan de Z-as evenwijdig is aan n: de X/Y/Z-richtingen (wereld) en de naam
+    if (!res) return null;
+    for (const si of new Set(res.meta.map(m => m.sec))) {
+      const sc = res.secties[si]; if (!sc || !sc.M) continue; const M = sc.Mnom || sc.M, ax = [M[0][2], M[1][2], M[2][2]], al = Math.hypot(...ax) || 1;
+      if (Math.abs((ax[0] * n[0] + ax[1] * n[1] + ax[2] * n[2]) / al) < 0.9995) continue;
+      const cols = [0, 1, 2].map(j => { const v = [M[0][j], M[1][j], M[2][j]], l = Math.hypot(...v) || 1; return v.map(q => q / l); });
+      let lab = ('CPL ' + (sc.cpl || sc.naam || 'zonder CPL-commentaar').trim().replace(/^CPL\s+/i, '')).replace(/\s+/g, ' '); if (lab.length > 42) lab = lab.slice(0, 40) + '…';
+      return { cols, lab };
+    }
+    return null;
+  }
+  function stlTrap(a, b, cols) {   // trap tussen a en b langs X (rood), Y (groen), Z (blauw) van de CPL (of de machine-assen), elk met de eigen maat
+    cols = cols || [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    const w = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], dv = cols.map(c => w[0] * c[0] + w[1] * c[1] + w[2] * c[2]), P = [[a[0], a[1], a[2]]];
+    for (let k = 0; k < 3; k++) { const p = P[k]; P.push([p[0] + cols[k][0] * dv[k], p[1] + cols[k][1] * dv[k], p[2] + cols[k][2] * dv[k]]); }
+    const kl = ['#ff5a5a', '#5aff7a', '#6a8aff'], pp = P.map(q => { const r = [0, 0, 0]; projectie(q[0], q[1], q[2], r); return r; });
+    ctx.save(); ctx.lineWidth = 2.2; ctx.setLineDash([]); for (let k = 0; k < 3; k++) { if (Math.abs(dv[k]) < 0.005) continue; ctx.strokeStyle = kl[k]; ctx.beginPath(); ctx.moveTo(pp[k][0], pp[k][1]); ctx.lineTo(pp[k+1][0], pp[k+1][1]); ctx.stroke(); } ctx.restore();
+    ['X', 'Y', 'Z'].forEach((as, k) => {
+      if (Math.abs(dv[k]) < 0.005 || Math.hypot(pp[k+1][0] - pp[k][0], pp[k+1][1] - pp[k][1]) < 30) return;
+      stlPil(as + ' ' + stlMaat(dv[k]) + ' mm', (pp[k][0] + pp[k+1][0]) / 2, (pp[k][1] + pp[k+1][1]) / 2, ['#ff6b6b', '#6dff94', '#7f9bff'][k]);
     });
   }
   function stlMaatLijn(p, q, t, kl) {   // gestippelde maatlijn met label in het midden (alleen als hij lang genoeg in beeld is)
@@ -1839,7 +1853,10 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
         if (v.as) { projectie(v.as[0][0], v.as[0][1], v.as[0][2], b); projectie(v.as[1][0], v.as[1][1], v.as[1][2], c); ctx.beginPath(); ctx.moveTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineWidth = 2; ctx.strokeStyle = '#4de1ff'; ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.arc(c[0], c[1], 4, 0, 6.2832); ctx.fillStyle = '#4de1ff'; ctx.fill(); }
       }
       ctx.beginPath(); ctx.arc(a[0], a[1], 4, 0, 6.2832); ctx.fillStyle = '#ffe14d'; ctx.fill(); ctx.restore();
-      if (v.lijn) { if (v.lijn.ta) stlTrap(v.lijn.ta, v.lijn.tb); stlMaatLijn(v.lijn.a, v.lijn.b, v.lijn.t, '#4de1ff'); }
+      if (v.lijn) {
+        if (v.lijn.pil) { const p1 = [0, 0, 0], p2 = [0, 0, 0]; projectie(v.lijn.a[0], v.lijn.a[1], v.lijn.a[2], p1); projectie(v.lijn.b[0], v.lijn.b[1], v.lijn.b[2], p2); stlPil(v.lijn.t, (p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2, '#4de1ff'); }
+        else { if (v.lijn.ta) stlTrap(v.lijn.ta, v.lijn.tb, v.lijn.cols); stlMaatLijn(v.lijn.a, v.lijn.b, v.lijn.t, '#4de1ff'); }
+      }
     }
     if (stlPik.meet) {   // meting: trap langs X (rood), Y (groen), Z (blauw) en de rechte lijn
       const a = stlPik.meet.a, b = stlPik.meet.b, P = [[a[0], a[1], a[2]], [b[0], a[1], a[2]], [b[0], b[1], a[2]], [b[0], b[1], b[2]]], kl = ['#ff5a5a', '#5aff7a', '#6a8aff'], pp = P.map(q => { const r = [0, 0, 0]; projectie(q[0], q[1], q[2], r); return r; });
@@ -2044,20 +2061,18 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     const A = stlPik.vorig, B = stlPik.vlak, dx = B.P[0] - A.P[0], dy = B.P[1] - A.P[1], dz = B.P[2] - A.P[2], d = Math.hypot(dx, dy, dz);
     const dot = A.n[0] * B.n[0] + A.n[1] * B.n[1] + A.n[2] * B.n[2], par = Math.abs(dot) > 0.9995, hoek = Math.acos(Math.min(1, Math.abs(dot))) * 180 / Math.PI;
     const langs = dx * A.n[0] + dy * A.n[1] + dz * A.n[2], rg = [];
+    let lijn;
     if (gat) {
-      rg.push(['Gat → gat', '#8fa8ff'], ['Afstand hart op hart: ' + f2(d), '#4de1ff'], ['ΔX ' + f2(dx) + ' · ΔY ' + f2(dy) + ' · ΔZ ' + f2(dz), '#ffe14d']);
+      const fr = par ? stlCplFrame(A.n) : null, cols = fr ? fr.cols : [[1, 0, 0], [0, 1, 0], [0, 0, 1]], w = [dx, dy, dz], lc = cols.map(c => w[0] * c[0] + w[1] * c[1] + w[2] * c[2]);
+      rg.push(['Gat → gat', '#8fa8ff'], ['Afstand hart op hart: ' + f2(d), '#4de1ff'], [(fr ? fr.lab : 'Machine') + ': X ' + f2(lc[0]) + ' · Y ' + f2(lc[1]) + ' · Z ' + f2(lc[2]), '#ffe14d']);
       rg.push([par ? 'Loodrecht op de gat-as: ' + f2(Math.sqrt(Math.max(0, d * d - langs * langs))) + ' · langs de as: ' + f2(Math.abs(langs)) : 'Gat-assen niet evenwijdig (hoek ' + f2(hoek) + '°)', '#ffe14d']);
       rg.push(['Ø 1: ' + f2(A.r * 2) + ' · Ø 2: ' + f2(B.r * 2), '#9aa6c4']);
+      lijn = { a: A.P, b: B.P, t: stlMaat(d) + ' mm', ta: A.P, tb: B.P, cols };
     } else {
-      rg.push(['Vlak → vlak', '#8fa8ff']);
-      if (par) rg.push(['Evenwijdig · afstand tussen de vlakken: ' + f2(Math.abs(langs)), '#4de1ff']);
-      else rg.push(['Hoek tussen de vlakken: ' + f2(hoek) + '°', '#4de1ff'], ['Afstand tussen de aangetikte punten: ' + f2(d), '#ffe14d']);
-      rg.push(['Tussen de aangetikte punten: ΔX ' + f2(dx) + ' · ΔY ' + f2(dy) + ' · ΔZ ' + f2(dz), '#9aa6c4']);
+      rg.push(['Vlak → vlak', '#8fa8ff'], ['Hoek tussen de vlakken: ' + (par ? '0° (evenwijdig)' : f2(hoek) + '°'), '#4de1ff']);
+      if (par) { rg.push(['Afstand tussen de vlakken: ' + f2(Math.abs(langs)), '#ffe14d']); lijn = { a: A.P, b: [A.P[0] + A.n[0] * langs, A.P[1] + A.n[1] * langs, A.P[2] + A.n[2] * langs], t: stlMaat(langs) + ' mm' }; }
+      else lijn = { pil: true, a: A.P, b: B.P, t: stlMaat(hoek) + '°' };
     }
-    let lijn = { a: A.P, b: B.P, t: stlMaat(d) + ' mm' };
-    if (!gat && par) lijn = { a: A.P, b: [A.P[0] + A.n[0] * langs, A.P[1] + A.n[1] * langs, A.P[2] + A.n[2] * langs], t: stlMaat(langs) + ' mm' };
-    else if (!gat) lijn.t = stlMaat(hoek) + '° · ' + stlMaat(d) + ' mm';
-    lijn.ta = A.P; lijn.tb = B.P;
     const vl0 = { P: B.P, n: B.n, tri: B.tri, lus: B.lus, as: B.as, r: B.r, regels: rg, lijn }; stlPikZet(false); stlPik.vlak = vl0; meetOpen(); status(rg[1][0], false); tekenen();
   }
   function stlPikKlik(mx, my) {
