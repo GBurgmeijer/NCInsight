@@ -208,7 +208,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 20:26</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 20:29</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><button id="stlBtn" title="STL-model laden en uitlijnen">🧊 STL</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -1805,12 +1805,13 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     const w = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], dv = cols.map(c => w[0] * c[0] + w[1] * c[1] + w[2] * c[2]), P = [[a[0], a[1], a[2]]];
     for (let k = 0; k < 3; k++) { const p = P[k]; P.push([p[0] + cols[k][0] * dv[k], p[1] + cols[k][1] * dv[k], p[2] + cols[k][2] * dv[k]]); }
     const kl = ['#ff5a5a', '#5aff7a', '#6a8aff'], pp = P.map(q => { const r = [0, 0, 0]; projectie(q[0], q[1], q[2], r); return r; });
-    ctx.save(); ctx.lineWidth = 2.2; ctx.setLineDash([]); for (let k = 0; k < 3; k++) { if (Math.abs(dv[k]) < 0.005) continue; ctx.strokeStyle = kl[k]; ctx.beginPath(); ctx.moveTo(pp[k][0], pp[k][1]); ctx.lineTo(pp[k+1][0], pp[k+1][1]); ctx.stroke(); } ctx.restore();
+    ctx.save(); ctx.lineWidth = 2.2; ctx.setLineDash([]); for (let k = 0; k < 3; k++) { if (Math.abs(dv[k]) < 0.05) continue; ctx.strokeStyle = kl[k]; ctx.beginPath(); ctx.moveTo(pp[k][0], pp[k][1]); ctx.lineTo(pp[k+1][0], pp[k+1][1]); ctx.stroke(); } ctx.restore();
     ['X', 'Y', 'Z'].forEach((as, k) => {
-      if (Math.abs(dv[k]) < 0.005 || Math.hypot(pp[k+1][0] - pp[k][0], pp[k+1][1] - pp[k][1]) < 30) return;
+      if (Math.abs(dv[k]) < 0.05 || Math.hypot(pp[k+1][0] - pp[k][0], pp[k+1][1] - pp[k][1]) < 30) return;
       stlPil(as + ' ' + stlMaat(dv[k]) + ' mm', (pp[k][0] + pp[k+1][0]) / 2, (pp[k][1] + pp[k+1][1]) / 2, ['#ff6b6b', '#6dff94', '#7f9bff'][k]);
     });
-    return dv.filter(q => Math.abs(q) >= 0.005).length;   // aantal assen met een maat
+    const tot = Math.hypot(...w), sig = dv.filter(q => Math.abs(q) >= 0.05);
+    return { n: sig.length, gelijk: sig.some(q => stlMaat(q) === stlMaat(tot)) };   // aantal assen met een maat; en of een as dezelfde maat heeft als het totaal
   }
   function stlMaatLijn(p, q, t, kl) {   // gestippelde maatlijn met label in het midden (alleen als hij lang genoeg in beeld is)
     const a = [0, 0, 0], b = [0, 0, 0]; projectie(p[0], p[1], p[2], a); projectie(q[0], q[1], q[2], b);
@@ -1858,7 +1859,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       ctx.beginPath(); ctx.arc(a[0], a[1], 4, 0, 6.2832); ctx.fillStyle = '#ffe14d'; ctx.fill(); ctx.restore();
       if (v.lijn) {
         if (v.lijn.pil) { const p1 = [0, 0, 0], p2 = [0, 0, 0]; projectie(v.lijn.a[0], v.lijn.a[1], v.lijn.a[2], p1); projectie(v.lijn.b[0], v.lijn.b[1], v.lijn.b[2], p2); stlPil(v.lijn.t, (p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2, '#4de1ff'); }
-        else { const na = v.lijn.ta ? stlTrap(v.lijn.ta, v.lijn.tb, v.lijn.cols) : 9; if (na > 1) stlMaatLijn(v.lijn.a, v.lijn.b, v.lijn.t, '#4de1ff'); }   // maar één as: de totale maat is dezelfde, dus niet dubbel
+        else { const na = v.lijn.ta ? stlTrap(v.lijn.ta, v.lijn.tb, v.lijn.cols) : { n: 9, gelijk: false }; if (na.n > 1 && !na.gelijk) stlMaatLijn(v.lijn.a, v.lijn.b, v.lijn.t, '#4de1ff'); }   // maar één as: de totale maat is dezelfde, dus niet dubbel
       }
     }
     if (stlPik.meet) {   // meting: trap langs X (rood), Y (groen), Z (blauw) en de rechte lijn
@@ -1869,10 +1870,10 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       [[pp[0], 'A'], [pp[3], 'B']].forEach(([r, n]) => { ctx.fillStyle = '#4de1ff'; ctx.beginPath(); ctx.arc(r[0], r[1], 5, 0, 6.2832); ctx.fill(); ctx.font = 'bold 13px sans-serif'; ctx.fillText(n, r[0] + 8, r[1] - 8); });
       ctx.restore();   // maten op de lijnen: X, Y, Z en de totale afstand
       [['X', 0, b[0] - a[0], '#ff6b6b'], ['Y', 1, b[1] - a[1], '#6dff94'], ['Z', 2, b[2] - a[2], '#7f9bff']].forEach(([as, k, dv, kl]) => {
-        if (Math.abs(dv) < 0.005 || Math.hypot(pp[k+1][0] - pp[k][0], pp[k+1][1] - pp[k][1]) < 30) return;
+        if (Math.abs(dv) < 0.05 || Math.hypot(pp[k+1][0] - pp[k][0], pp[k+1][1] - pp[k][1]) < 30) return;
         stlPil(as + ' ' + stlMaat(dv) + ' mm', (pp[k][0] + pp[k+1][0]) / 2, (pp[k][1] + pp[k+1][1]) / 2, kl);
       });
-      if (Math.hypot(pp[3][0] - pp[0][0], pp[3][1] - pp[0][1]) > 40 && [b[0] - a[0], b[1] - a[1], b[2] - a[2]].filter(q => Math.abs(q) >= 0.005).length > 1) stlPil(stlMaat(stlPik.meet.d) + ' mm', (pp[0][0] + pp[3][0]) / 2 - 0, (pp[0][1] + pp[3][1]) / 2 + 22, '#4de1ff');
+      if (Math.hypot(pp[3][0] - pp[0][0], pp[3][1] - pp[0][1]) > 40 && (q3 => q3.filter(q => Math.abs(q) >= 0.05).length > 1 && !q3.some(q => Math.abs(q) >= 0.05 && stlMaat(q) === stlMaat(stlPik.meet.d)))([b[0] - a[0], b[1] - a[1], b[2] - a[2]])) stlPil(stlMaat(stlPik.meet.d) + ' mm', (pp[0][0] + pp[3][0]) / 2 - 0, (pp[0][1] + pp[3][1]) / 2 + 22, '#4de1ff');
       ctx.save();
       if (!paneel) {
         const m = stlPik.meet, rg = [['ΔX ' + fm(m.b[0] - m.a[0]), '#ff8a8a'], ['ΔY ' + fm(m.b[1] - m.a[1]), '#7dffa0'], ['ΔZ ' + fm(m.b[2] - m.a[2]), '#8fa8ff'], ['afstand ' + fm(m.d), '#4de1ff']];
