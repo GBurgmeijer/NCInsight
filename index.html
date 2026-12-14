@@ -192,7 +192,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 17:01</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 17:07</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><button id="stlBtn" title="STL-model laden en uitlijnen">🧊 STL</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -213,6 +213,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   </div>
   <div id="codeWrap"><div id="codeGrip" title="Sleep om groter/kleiner te maken"><i></i></div><div id="codeKop">
    <span style="float:right"><button id="herstel" style="display:none">↩ Origineel</button> <button id="kopieer">📋 Kopieer</button> <button id="bewaar">💾 Bewaar</button></span><span id="codeTool" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffe14d;font-weight:600;line-height:24px;min-height:24px"></span></div>
+  <div id="vlakTxt" style="display:none;padding:4px 9px;font-size:13px;font-weight:600;line-height:19px;max-height:34%;overflow:auto;border-bottom:1px solid #2b3040;background:#1c1f29"></div>
   <div id="zoekBar"><input id="zoekInp" type="search" placeholder="Zoek in NC-code…" spellcheck="false" autocomplete="off" autocapitalize="characters"><span id="zoekTel"></span><button id="zoekUp" title="Vorige">▲</button><button id="zoekDn" title="Volgende">▼</button></div><div id="bereikBar"><span id="bereikTxt"></span><button id="bereikCopy">📋 Kopieer</button><button id="bereikCut">✂ Knip</button><button id="bereikPaste">📥 Plak eronder</button><button id="bereikDel">🗑 Wis</button><button id="bereikX">✕</button></div><div id="editBar"><span id="editNr"></span><input id="editInp" type="text" spellcheck="false" autocomplete="off" autocapitalize="characters"><button id="editOk">OK</button><button id="editIns" title="Lege regel eronder">＋</button><button id="editDel" title="Regel verwijderen">🗑</button><button id="editX">✕</button></div><div id="codeBody"><div id="code"><div id="codeInner"></div></div><div id="scr"><div id="thumb"></div></div></div></div>
  </div>
  <div id="status">Klaar.</div>
@@ -1707,7 +1708,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     clearTimeout(stlBewaar.t);
     stlBewaar.t = setTimeout(() => { if (stl.buf && bestandsnaam) sPut('stl:' + bestandsnaam, { naam: stl.naam, buf: stl.buf, p: Object.assign({}, stl.p) }); }, 600);
   }
-  function stlLeeg() { stl.aan = false; stl.tv = stl.ew = stl.tw = stl.tf = stl.buf = null; stl.wbb = null; stlPik.stap = 0; stlPik.van = null; stlPik.meet = null; stlPik.vlak = null; if ($('stlVan')) { $('stlVlakInfo').classList.remove('actief'); $('stlVlakInfo').textContent = 'Vlak info'; $('stlVan').classList.remove('actief'); $('stlVan').textContent = 'Verplaats van → naar'; $('stlMeet').classList.remove('actief'); $('stlMeet').textContent = 'Meet van → naar'; $('stlMeetInfo').textContent = ''; } }
+  function stlLeeg() { stl.aan = false; stl.tv = stl.ew = stl.tw = stl.tf = stl.buf = null; stl.wbb = null; stlPik.stap = 0; stlPik.van = null; stlPik.meet = null; stlPik.vlak = null; if ($('vlakTxt')) stlTekst(); if ($('stlVan')) { $('stlVlakInfo').classList.remove('actief'); $('stlVlakInfo').textContent = 'Vlak info'; $('stlVan').classList.remove('actief'); $('stlVan').textContent = 'Verplaats van → naar'; $('stlMeet').classList.remove('actief'); $('stlMeet').textContent = 'Meet van → naar'; $('stlMeetInfo').textContent = ''; } }
   async function stlVoorProgramma() {   // bij een (nieuw) programma: het bijbehorende model terughalen, anders niets tonen
     stlLeeg(); stlInfo();
     const naam = bestandsnaam, rec = await sGet('stl:' + naam);
@@ -1731,8 +1732,18 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   }
   // --- STL-nulpunt tonen en "verplaats van -> naar" (twee punten aantikken) ---
   const stlPik = { stap: 0, van: null, modus: 'verplaats', meet: null, vlak: null };
+  // tekst van vlak-info en meting: in het codevenster (daar is ruimte); alleen als dat dicht staat op het beeld zelf
+  function stlTekst() {
+    const el = $('vlakTxt'); if (!el) return false; const h = [];
+    if (stlPik.vlak) stlPik.vlak.regels.forEach(r => h.push('<div style="color:' + r[1] + '">' + esc(r[0]) + '</div>'));
+    if (stlPik.meet) { const m = stlPik.meet; h.push('<div><span style="color:#8fa8ff">Meting</span> · <span style="color:#ff8a8a">ΔX ' + fm(m.b[0] - m.a[0]) + '</span> · <span style="color:#7dffa0">ΔY ' + fm(m.b[1] - m.a[1]) + '</span> · <span style="color:#8fa8ff">ΔZ ' + fm(m.b[2] - m.a[2]) + '</span> · <span style="color:#4de1ff">afstand ' + fm(m.d) + '</span></div>'); }
+    const s = h.join(''); if (el.dataset.s !== s) { el.innerHTML = s; el.dataset.s = s; }
+    el.style.display = s ? 'block' : 'none';
+    return !!s && $('codeWrap').offsetHeight > 30;
+  }
   function stlMerk() {
-    if (!stl.tf) return; const o = [0, 0, 0], q = [0, 0, 0];
+    if (!stl.tf) return; const o = [0, 0, 0], q = [0, 0, 0], paneel = stlTekst();
+    const uitTxt = (s, x, y, kl) => { ctx.lineJoin = 'round'; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(10,14,24,0.9)'; ctx.strokeText(s, x, y); ctx.fillStyle = kl; ctx.fillText(s, x, y); };
     if (stl.p.nul !== false && $('stlDlg').classList.contains('aan')) {
       const w = stl.wbb, L = Math.hypot(w[1][0] - w[0][0], w[1][1] - w[0][1], w[1][2] - w[0][2]) * 0.06, O = stl.tf(0, 0, 0);
       projectie(O[0], O[1], O[2], o);
@@ -1753,12 +1764,13 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
         if (occ.aan && !occZicht((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3)) continue;
         ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.closePath(); }
       ctx.fill();
-      ctx.font = 'bold 13px sans-serif'; const mw = W - 40, kort = s => { while (s.length > 4 && ctx.measureText(s).width > mw) s = s.slice(0, -2).trimEnd() + '…'; return s; };
-      const rg = v.regels.map(r => [kort(r[0]), r[1]]), bw = Math.max(...rg.map(r => ctx.measureText(r[0]).width)) + 16, bh = rg.length * 19 + 10;
       projectie(v.P[0], v.P[1], v.P[2], a);
-      let bx = Math.max(4, Math.min(W - bw - 4, a[0] + 14)), by = Math.max(4, Math.min(H - bh - 4, a[1] - bh - 10));
-      ctx.fillStyle = 'rgba(10,14,24,0.9)'; ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 1; ctx.fillRect(bx, by, bw, bh); ctx.strokeRect(bx, by, bw, bh);
-      rg.forEach((r, k) => { ctx.fillStyle = r[1]; ctx.fillText(r[0], bx + 8, by + 19 + k * 19); });
+      if (!paneel) {   // codevenster dicht: tekst op het beeld, zonder achtergrond
+        ctx.font = 'bold 13px sans-serif'; const mw = W - 40, kort = s => { while (s.length > 4 && ctx.measureText(s).width > mw) s = s.slice(0, -2).trimEnd() + '…'; return s; };
+        const rg = v.regels.map(r => [kort(r[0]), r[1]]), bw = Math.max(...rg.map(r => ctx.measureText(r[0]).width)) + 16, bh = rg.length * 19 + 10;
+        const bx = Math.max(4, Math.min(W - bw - 4, a[0] + 14)), by = Math.max(4, Math.min(H - bh - 4, a[1] - bh - 10));
+        rg.forEach((r, k) => uitTxt(r[0], bx + 8, by + 19 + k * 19, r[1]));
+      }
       ctx.beginPath(); ctx.arc(a[0], a[1], 4, 0, 6.2832); ctx.fillStyle = '#ffe14d'; ctx.fill(); ctx.restore();
     }
     if (stlPik.meet) {   // meting: trap langs X (rood), Y (groen), Z (blauw) en de rechte lijn
@@ -1767,12 +1779,13 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       for (let k = 0; k < 3; k++) { ctx.strokeStyle = kl[k]; ctx.beginPath(); ctx.moveTo(pp[k][0], pp[k][1]); ctx.lineTo(pp[k+1][0], pp[k+1][1]); ctx.stroke(); }
       ctx.strokeStyle = '#4de1ff'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(pp[0][0], pp[0][1]); ctx.lineTo(pp[3][0], pp[3][1]); ctx.stroke(); ctx.setLineDash([]);
       [[pp[0], 'A'], [pp[3], 'B']].forEach(([r, n]) => { ctx.fillStyle = '#4de1ff'; ctx.beginPath(); ctx.arc(r[0], r[1], 5, 0, 6.2832); ctx.fill(); ctx.font = 'bold 13px sans-serif'; ctx.fillText(n, r[0] + 8, r[1] - 8); });
-      const m = stlPik.meet, rg = [['ΔX ' + fm(m.b[0] - m.a[0]), '#ff8a8a'], ['ΔY ' + fm(m.b[1] - m.a[1]), '#7dffa0'], ['ΔZ ' + fm(m.b[2] - m.a[2]), '#8fa8ff'], ['afstand ' + fm(m.d), '#4de1ff']];
-      ctx.font = 'bold 14px sans-serif'; const bw = Math.max(...rg.map(r => ctx.measureText(r[0]).width)) + 16, bh = rg.length * 20 + 10;
-      let bx = (pp[0][0] + pp[3][0]) / 2 + 12, by = (pp[0][1] + pp[3][1]) / 2 - bh / 2;
-      bx = Math.max(4, Math.min(W - bw - 4, bx)); by = Math.max(4, Math.min(H - bh - 4, by));
-      ctx.fillStyle = 'rgba(10,14,24,0.88)'; ctx.strokeStyle = '#4de1ff'; ctx.lineWidth = 1; ctx.fillRect(bx, by, bw, bh); ctx.strokeRect(bx, by, bw, bh);
-      rg.forEach((r, k) => { ctx.fillStyle = r[1]; ctx.fillText(r[0], bx + 8, by + 20 + k * 20); });
+      if (!paneel) {
+        const m = stlPik.meet, rg = [['ΔX ' + fm(m.b[0] - m.a[0]), '#ff8a8a'], ['ΔY ' + fm(m.b[1] - m.a[1]), '#7dffa0'], ['ΔZ ' + fm(m.b[2] - m.a[2]), '#8fa8ff'], ['afstand ' + fm(m.d), '#4de1ff']];
+        ctx.font = 'bold 14px sans-serif'; const bw = Math.max(...rg.map(r => ctx.measureText(r[0]).width)) + 16, bh = rg.length * 20 + 10;
+        let bx = (pp[0][0] + pp[3][0]) / 2 + 12, by = (pp[0][1] + pp[3][1]) / 2 - bh / 2;
+        bx = Math.max(4, Math.min(W - bw - 4, bx)); by = Math.max(4, Math.min(H - bh - 4, by));
+        rg.forEach((r, k) => uitTxt(r[0], bx + 8, by + 20 + k * 20, r[1]));
+      }
       ctx.restore();
     }
   }
@@ -1858,7 +1871,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   }
   $('stlVan').addEventListener('click', () => { if (!stl.tv) { status('Kies eerst een STL.', true); return; } stlPikZet(!(stlPik.stap && stlPik.modus === 'verplaats'), 'verplaats'); });
   $('stlVlakInfo').addEventListener('click', () => { if (!stl.tv) { status('Kies eerst een STL.', true); return; } stlPikZet(!(stlPik.stap && stlPik.modus === 'vlak'), 'vlak'); });
-  $('stlMeetWis').addEventListener('click', () => { stlPik.vlak = null; stlPik.meet = null; $('stlMeetInfo').textContent = ''; tekenen(); });
+  $('stlMeetWis').addEventListener('click', () => { stlPik.vlak = null; stlPik.meet = null; $('stlMeetInfo').textContent = ''; stlTekst(); tekenen(); });
   $('stlMeet').addEventListener('click', () => { if (!stl.tv) { status('Kies eerst een STL.', true); return; } stlPikZet(!(stlPik.stap && stlPik.modus === 'meet'), 'meet'); });
   function stlOpen() {
     if (!res) { status('Open eerst een NC-bestand; het model wordt daarop uitgelijnd.', true); return; }
@@ -1866,7 +1879,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   }
   $('stlBtn').addEventListener('click', stlOpen);
   $('stlTt').addEventListener('click', () => { const k = $('stlDlg').querySelector('.box').classList.toggle('klein'); $('stlPijl').textContent = k ? '▴ uitklappen' : '▾ inklappen'; });
-  $('stlSluit').addEventListener('click', () => { $('stlDlg').classList.remove('aan'); if (stlPik.stap) stlPikZet(false); else tekenen(); });
+  $('stlSluit').addEventListener('click', () => { $('stlDlg').classList.remove('aan'); stlPik.vlak = null; stlPik.meet = null; $('stlMeetInfo').textContent = ''; stlTekst(); if (stlPik.stap) stlPikZet(false); else tekenen(); });
   $('stlKies').addEventListener('click', () => $('stlFile').click());
   $('stlFile').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
