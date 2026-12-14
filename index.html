@@ -192,7 +192,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 13:08</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 16:22</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><button id="stlBtn" title="STL-model laden en uitlijnen">🧊 STL</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -2567,6 +2567,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   codeInner.addEventListener('click', e => {
     const r = e.target.closest('.rij'); if (!r) return;
     if (geblokkeerd) { geblokkeerd = false; return; }
+    if (scrollStop) { scrollStop = false; return; }   // tik die het scrollen stopte: geen regel kiezen
     if (bereikAan) { bereikB = parseInt(r.dataset.n, 10); zetBereikBar(); renderCode(); return; }
     if (r === inlineRij) return;            // al in bewerking: laat de browser de cursor/selectie afhandelen
     kiesRegel(parseInt(r.dataset.n, 10), false, null, null, true);
@@ -2800,16 +2801,21 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 
   // regel aanpassen: lang drukken, dubbelklik of rechtermuisknop op de tekst (bewerkbalk onderin)
 
+  // een aanraking die een rollende lijst stopt (of net na het scrollen) is geen bedoeling om te bewerken
+  let laatsteScroll = 0, scrollStop = false;
+  codeEl.addEventListener('scroll', () => { laatsteScroll = performance.now(); clearTimeout(pressT); }, { passive: true });
   codeInner.addEventListener('pointerdown', e => {
+    scrollStop = performance.now() - laatsteScroll < 350;
     const r = e.target.closest('.rij'); if (!r || e.target.closest('.nr')) return;
     const n = parseInt(r.dataset.n, 10); pressXY = [e.clientX, e.clientY];
     clearTimeout(pressT);
-    pressT = setTimeout(() => { geblokkeerd = true; openEdit(n); }, 550);
+    if (scrollStop) return;
+    pressT = setTimeout(() => { if (performance.now() - laatsteScroll < 350) return; geblokkeerd = true; openEdit(n); }, 550);
   });
   codeInner.addEventListener('pointermove', e => { if (pressXY && Math.abs(e.clientX - pressXY[0]) + Math.abs(e.clientY - pressXY[1]) > 10) { clearTimeout(pressT); pressXY = null; } });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => codeInner.addEventListener(ev, () => clearTimeout(pressT)));
   codeInner.addEventListener('contextmenu', e => { const r = e.target.closest('.rij'); if (r && !e.target.closest('.nr')) { e.preventDefault(); clearTimeout(pressT); geblokkeerd = true; openEdit(parseInt(r.dataset.n, 10)); } });
-  codeInner.addEventListener('dblclick', e => { const r = e.target.closest('.rij'); if (r && !e.target.closest('.nr')) openEdit(parseInt(r.dataset.n, 10)); });
+  codeInner.addEventListener('dblclick', e => { const r = e.target.closest('.rij'); if (scrollStop || performance.now() - laatsteScroll < 350) return; if (r && !e.target.closest('.nr')) openEdit(parseInt(r.dataset.n, 10)); });
   // ---------- meerdere regels selecteren (lang drukken op het regelnummer) ----------
   function zetBereikBar() {
     const bar = $('bereikBar');
