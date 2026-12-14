@@ -174,7 +174,9 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 <body><div id="stlDlg"><div class="box"><div class="tt" id="stlTt" style="cursor:pointer" title="Tik om het venster in/uit te klappen">STL-model uitlijnen <span id="stlPijl" style="float:right;color:#9fc0ff">▾ inklappen</span></div>
 <input type="file" id="stlFile" accept=".stl" hidden>
 <div class="kn" style="justify-content:flex-start;margin-bottom:8px"><button id="stlKies">📂 STL kiezen…</button><button id="stlBeeld">Model in beeld</button></div>
-<div class="kn" style="justify-content:flex-start;margin-bottom:8px;flex-wrap:wrap"><button id="stlMidNul" title="Midden van het blok op X0 Y0 Z0">Midden op nulpunt</button><button id="stlMidProg" title="Midden (X,Y) van het blok op het midden van de bewerkingen; bovenkant op de hoogste bewerking">Midden op programma</button><button id="stlVan" title="Tik een punt van het model aan en daarna het punt in het programma waar het naartoe moet">Verplaats van → naar</button></div>
+<div class="kn" style="justify-content:flex-start;margin-bottom:8px;flex-wrap:wrap"><button id="stlMidNul" title="Midden van het blok op X0 Y0 Z0">Midden op nulpunt</button><button id="stlMidProg" title="Midden (X,Y) van het blok op het midden van de bewerkingen; bovenkant op de hoogste bewerking">Midden op programma</button><button id="stlVan" title="Tik een punt van het model aan en daarna het punt in het programma waar het naartoe moet">Verplaats van → naar</button><button id="stlMeet" title="Meet de afstand tussen twee punten (model of programma): ΔX, ΔY, ΔZ en de afstand">Meet van → naar</button></div>
+<div class="wr" style="flex-wrap:wrap;margin-bottom:6px"><span style="font-size:12px;color:#9aa6c4">Verplaatsen alleen over:</span><label style="flex:none"><input id="stlAsX" type="checkbox" checked style="width:auto"> X</label><label style="flex:none"><input id="stlAsY" type="checkbox" checked style="width:auto"> Y</label><label style="flex:none"><input id="stlAsZ" type="checkbox" checked style="width:auto"> Z</label></div>
+<div id="stlMeetInfo" style="font-size:12px;color:#4de1ff;margin-bottom:6px"></div>
 <div id="stlInfo" style="font-size:12px;color:#9aa6c4;margin-bottom:8px"></div>
 <div style="font-size:12px;color:#9aa6c4;margin-bottom:4px">Dit punt van het model komt op het nulpunt van het programma:</div>
 <div class="wr"><label>X <select id="stlAx"><option value="0">links</option><option value="1">midden</option><option value="2">rechts</option></select></label><label>Y <select id="stlAy"><option value="0">voor</option><option value="1">midden</option><option value="2">achter</option></select></label><label>Z <select id="stlAz"><option value="0">onder</option><option value="1">midden</option><option value="2" selected>boven</option></select></label></div>
@@ -190,7 +192,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 12:46</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 12:55</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><button id="stlBtn" title="STL-model laden en uitlijnen">🧊 STL</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -1697,7 +1699,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     clearTimeout(stlBewaar.t);
     stlBewaar.t = setTimeout(() => { if (stl.buf && bestandsnaam) sPut('stl:' + bestandsnaam, { naam: stl.naam, buf: stl.buf, p: Object.assign({}, stl.p) }); }, 600);
   }
-  function stlLeeg() { stl.aan = false; stl.tv = stl.ew = stl.tw = stl.tf = stl.buf = null; stl.wbb = null; stlPik.stap = 0; stlPik.van = null; if ($('stlVan')) { $('stlVan').classList.remove('actief'); $('stlVan').textContent = 'Verplaats van → naar'; } }
+  function stlLeeg() { stl.aan = false; stl.tv = stl.ew = stl.tw = stl.tf = stl.buf = null; stl.wbb = null; stlPik.stap = 0; stlPik.van = null; stlPik.meet = null; if ($('stlVan')) { $('stlVan').classList.remove('actief'); $('stlVan').textContent = 'Verplaats van → naar'; $('stlMeet').classList.remove('actief'); $('stlMeet').textContent = 'Meet van → naar'; $('stlMeetInfo').textContent = ''; } }
   async function stlVoorProgramma() {   // bij een (nieuw) programma: het bijbehorende model terughalen, anders niets tonen
     stlLeeg(); stlInfo();
     const naam = bestandsnaam, rec = await sGet('stl:' + naam);
@@ -1720,7 +1722,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     view.scale = Math.min((W * 0.44) / m[0], (H * 0.44) / m[1]); fitSchaal = view.scale; tekenen();
   }
   // --- STL-nulpunt tonen en "verplaats van -> naar" (twee punten aantikken) ---
-  const stlPik = { stap: 0, van: null };
+  const stlPik = { stap: 0, van: null, modus: 'verplaats', meet: null };
   function stlMerk() {
     if (!stl.tf) return; const o = [0, 0, 0], q = [0, 0, 0];
     if (stl.p.nul !== false && $('stlDlg').classList.contains('aan')) {
@@ -1734,7 +1736,17 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     if (stlPik.van) {
       projectie(stlPik.van[0], stlPik.van[1], stlPik.van[2], o);
       ctx.save(); ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(o[0], o[1], 9, 0, 6.2832); ctx.moveTo(o[0] - 14, o[1]); ctx.lineTo(o[0] + 14, o[1]); ctx.moveTo(o[0], o[1] - 14); ctx.lineTo(o[0], o[1] + 14); ctx.stroke();
-      ctx.fillStyle = '#ffe14d'; ctx.font = '12px sans-serif'; ctx.fillText('van', o[0] + 12, o[1] - 10); ctx.restore();
+      ctx.fillStyle = '#ffe14d'; ctx.font = '12px sans-serif'; ctx.fillText(stlPik.modus === 'meet' ? 'A' : 'van', o[0] + 12, o[1] - 10); ctx.restore();
+    }
+    if (stlPik.meet && $('stlDlg').classList.contains('aan')) {   // meting: trap langs X (rood), Y (groen), Z (blauw) en de rechte lijn
+      const a = stlPik.meet.a, b = stlPik.meet.b, P = [[a[0], a[1], a[2]], [b[0], a[1], a[2]], [b[0], b[1], a[2]], [b[0], b[1], b[2]]], kl = ['#ff5a5a', '#5aff7a', '#6a8aff'], pp = P.map(q => { const r = [0, 0, 0]; projectie(q[0], q[1], q[2], r); return r; });
+      ctx.save(); ctx.lineWidth = 2.2; ctx.setLineDash([]);
+      for (let k = 0; k < 3; k++) { ctx.strokeStyle = kl[k]; ctx.beginPath(); ctx.moveTo(pp[k][0], pp[k][1]); ctx.lineTo(pp[k+1][0], pp[k+1][1]); ctx.stroke(); }
+      ctx.strokeStyle = '#4de1ff'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(pp[0][0], pp[0][1]); ctx.lineTo(pp[3][0], pp[3][1]); ctx.stroke(); ctx.setLineDash([]);
+      [[pp[0], 'A'], [pp[3], 'B']].forEach(([r, n]) => { ctx.fillStyle = '#4de1ff'; ctx.beginPath(); ctx.arc(r[0], r[1], 5, 0, 6.2832); ctx.fill(); ctx.font = 'bold 13px sans-serif'; ctx.fillText(n, r[0] + 8, r[1] - 8); });
+      const mx = (pp[0][0] + pp[3][0]) / 2, my = (pp[0][1] + pp[3][1]) / 2, tx = 'afstand ' + fm(stlPik.meet.d);
+      ctx.font = '12px sans-serif'; ctx.fillStyle = 'rgba(10,14,24,0.75)'; ctx.fillRect(mx - 4, my - 16, ctx.measureText(tx).width + 8, 18); ctx.fillStyle = '#4de1ff'; ctx.fillText(tx, mx, my - 3);
+      ctx.restore();
     }
   }
   function stlSnap(mx, my, bron) {   // dichtstbijzijnde punt (scherm) uit een lijst punten: bron(cb) roept cb(x,y,z) per punt aan
@@ -1742,27 +1754,40 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     bron((x, y, z) => { projectie(x, y, z, o); const d = (o[0] - mx) * (o[0] - mx) + (o[1] - my) * (o[1] - my); if (d < bd - 40 || (d < bd + 40 && best && o[2] < bz)) { bd = Math.min(bd, d); best = [x, y, z]; bz = o[2]; } });
     return best;
   }
-  function stlPikZet(aan) {
-    stlPik.stap = aan ? 1 : 0; stlPik.van = null; $('stlVan').classList.toggle('actief', !!aan); $('stlVan').textContent = aan ? '✕ Verplaatsen annuleren' : 'Verplaats van → naar';
-    if (aan) { $('stlDlg').querySelector('.box').classList.add('klein'); $('stlPijl').textContent = '▴ uitklappen'; status('1/2: tik op een hoek of punt van het MODEL (het punt dat je wilt verplaatsen).', true); }
+  function stlPikZet(aan, modus) {
+    if (modus) stlPik.modus = modus; const meet = stlPik.modus === 'meet';
+    stlPik.stap = aan ? 1 : 0; stlPik.van = null;
+    $('stlVan').classList.toggle('actief', !!aan && !meet); $('stlVan').textContent = aan && !meet ? '✕ Verplaatsen annuleren' : 'Verplaats van → naar';
+    $('stlMeet').classList.toggle('actief', !!aan && meet); $('stlMeet').textContent = aan && meet ? '✕ Meten annuleren' : 'Meet van → naar';
+    if (aan) { stlPik.meet = null; $('stlMeetInfo').textContent = ''; $('stlDlg').querySelector('.box').classList.add('klein'); $('stlPijl').textContent = '▴ uitklappen'; status(meet ? '1/2: tik punt A aan (een punt van het model of van het programma).' : '1/2: tik op een hoek of punt van het MODEL (het punt dat je wilt verplaatsen).', true); }
     tekenen();
   }
-  function stlPikKlik(mx, my) {
-    if (stlPik.stap === 1) {
-      const p = stlSnap(mx, my, cb => { const e = stl.ew; for (let i = 0; i < e.length; i += 3) cb(e[i], e[i+1], e[i+2]); const O = stl.tf(0, 0, 0); cb(O[0], O[1], O[2]); });
-      if (!p) { status('Geen punt van het model dichtbij; tik dichter bij een hoek of rand.', true); return; }
-      stlPik.van = p; stlPik.stap = 2; status('2/2: tik nu op het punt in het PROGRAMMA (bijvoorbeeld een gat of het eindpunt van een baan) waar dat punt naartoe moet.', true); tekenen(); return;
-    }
-    const p = stlSnap(mx, my, cb => {
-      const sg = res.segs; for (let i = 0; i < res.meta.length; i++) { if ((res.meta[i].flags & 1) || !vis[res.meta[i].tool]) continue; cb(sg[i*6], sg[i*6+1], sg[i*6+2]); cb(sg[i*6+3], sg[i*6+4], sg[i*6+5]); }
-      for (const g of res.gaten) if (vis[g.tool]) cb(g.x, g.y, g.z); cb(0, 0, 0); cb(lastNP[0], lastNP[1], lastNP[2]);
-    });
-    if (!p) { status('Geen punt van het programma dichtbij; tik dichter bij een baan, gat of het nulpunt.', true); return; }
-    const v = stlPik.van, dx = p[0] - v[0], dy = p[1] - v[1], dz = p[2] - v[2];
-    $('stlOx').value = fm((parseFloat($('stlOx').value) || 0) + dx); $('stlOy').value = fm((parseFloat($('stlOy').value) || 0) + dy); $('stlOz').value = fm((parseFloat($('stlOz').value) || 0) + dz);
-    stlPikZet(false); stlUitUI(); status('Model verplaatst: X ' + fm(dx) + '  Y ' + fm(dy) + '  Z ' + fm(dz), true);
+  function stlBronModel(cb) { const e = stl.ew; for (let i = 0; i < e.length; i += 3) cb(e[i], e[i+1], e[i+2]); const O = stl.tf(0, 0, 0); cb(O[0], O[1], O[2]); }
+  function stlBronProg(cb) {
+    const sg = res.segs; for (let i = 0; i < res.meta.length; i++) { if ((res.meta[i].flags & 1) || !vis[res.meta[i].tool]) continue; cb(sg[i*6], sg[i*6+1], sg[i*6+2]); cb(sg[i*6+3], sg[i*6+4], sg[i*6+5]); }
+    for (const g of res.gaten) if (vis[g.tool]) cb(g.x, g.y, g.z); cb(0, 0, 0); cb(lastNP[0], lastNP[1], lastNP[2]);
   }
-  $('stlVan').addEventListener('click', () => { if (!stl.tv) { status('Kies eerst een STL.', true); return; } stlPikZet(!stlPik.stap); });
+  function stlPikKlik(mx, my) {
+    const meet = stlPik.modus === 'meet';
+    if (stlPik.stap === 1) {
+      const p = stlSnap(mx, my, meet ? (cb => { stlBronModel(cb); stlBronProg(cb); }) : stlBronModel);
+      if (!p) { status(meet ? 'Geen punt dichtbij; tik dichter bij een hoek, rand, baan of gat.' : 'Geen punt van het model dichtbij; tik dichter bij een hoek of rand.', true); return; }
+      stlPik.van = p; stlPik.stap = 2; status(meet ? '2/2: tik punt B aan.' : '2/2: tik nu op het punt in het PROGRAMMA (bijvoorbeeld een gat of het eindpunt van een baan) waar dat punt naartoe moet.', true); tekenen(); return;
+    }
+    const p = stlSnap(mx, my, meet ? (cb => { stlBronModel(cb); stlBronProg(cb); }) : stlBronProg);
+    if (!p) { status(meet ? 'Geen punt dichtbij; tik dichter bij een hoek, rand, baan of gat.' : 'Geen punt van het programma dichtbij; tik dichter bij een baan, gat of het nulpunt.', true); return; }
+    const v = stlPik.van, dx = p[0] - v[0], dy = p[1] - v[1], dz = p[2] - v[2];
+    if (meet) {
+      const d = Math.hypot(dx, dy, dz); stlPik.meet = { a: v, b: p, d };
+      const tx = 'Meting A → B: ΔX ' + fm(dx) + ' · ΔY ' + fm(dy) + ' · ΔZ ' + fm(dz) + ' · afstand ' + fm(d);
+      $('stlMeetInfo').textContent = tx; stlPikZet(false); status(tx, true); return;
+    }
+    const as = [$('stlAsX').checked, $('stlAsY').checked, $('stlAsZ').checked], d3 = [dx, dy, dz].map((q, k) => as[k] ? q : 0);
+    $('stlOx').value = fm((parseFloat($('stlOx').value) || 0) + d3[0]); $('stlOy').value = fm((parseFloat($('stlOy').value) || 0) + d3[1]); $('stlOz').value = fm((parseFloat($('stlOz').value) || 0) + d3[2]);
+    stlPikZet(false); stlUitUI(); status('Model verplaatst: X ' + fm(d3[0]) + '  Y ' + fm(d3[1]) + '  Z ' + fm(d3[2]) + (as.every(Boolean) ? '' : ' (alleen de aangevinkte assen)'), true);
+  }
+  $('stlVan').addEventListener('click', () => { if (!stl.tv) { status('Kies eerst een STL.', true); return; } stlPikZet(!(stlPik.stap && stlPik.modus === 'verplaats'), 'verplaats'); });
+  $('stlMeet').addEventListener('click', () => { if (!stl.tv) { status('Kies eerst een STL.', true); return; } stlPikZet(!(stlPik.stap && stlPik.modus === 'meet'), 'meet'); });
   function stlOpen() {
     if (!res) { status('Open eerst een NC-bestand; het model wordt daarop uitgelijnd.', true); return; }
     $('stlDlg').classList.add('aan'); stlInfo(); tekenen();
