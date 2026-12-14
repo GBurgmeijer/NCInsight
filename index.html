@@ -147,6 +147,8 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 #stlDlg .box.klein>*:not(.tt){display:none}
 #stlDlg .box.klein .tt{margin-bottom:0}
 #stlDlg .box.klein{position:fixed;left:6px;bottom:190px;width:auto;margin:0;padding:8px 12px}
+#stlDlg .stlSw{width:30px;height:30px;padding:0;border-radius:50%;border:2px solid #3d4c6c}
+#stlDlg .stlSw.act{border-color:#fff;box-shadow:0 0 0 2px #4d8bff}
 #stlDlg .wr{display:flex;gap:8px;margin-bottom:10px;align-items:center}
 #stlDlg .wr label{display:flex;align-items:center;gap:4px;flex:1}
 #stlDlg .wr input[type=text],#stlDlg .wr select{width:100%;min-width:0;background:#0f121a;color:#e6e9f2;border:1px solid #3d4c6c;border-radius:4px;padding:6px;font-size:16px}
@@ -187,6 +189,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 <div class="wr"><label>Draai X <input id="stlRotX" type="text" inputmode="decimal" autocomplete="off" value="0"></label><button id="stlPlusX" style="flex:none">+90°</button><label>Y <input id="stlRotY" type="text" inputmode="decimal" autocomplete="off" value="0"></label><button id="stlPlusY" style="flex:none">+90°</button></div>
 <div class="wr"><label>Draai Z <input id="stlRot" type="text" inputmode="decimal" autocomplete="off" value="0"></label><button id="stlPlus90" style="flex:none">+90°</button><button id="stlNul" style="flex:none">Verschuiving 0</button></div>
 <div class="wr" style="flex-wrap:wrap"><label style="flex:none"><input id="stlTonen" type="checkbox" checked style="width:auto"> Tonen</label><label style="flex:none"><input id="stlVlak" type="checkbox" checked style="width:auto"> Vlakken</label><label style="flex:none"><input id="stlNulTonen" type="checkbox" checked style="width:auto"> STL-nulpunt</label><label style="flex:none"><input id="stlDicht" type="checkbox" checked style="width:auto"> Dicht</label><label style="flex:none"><input id="stlVerberg" type="checkbox" checked style="width:auto"> Banen erachter verbergen</label></div>
+<div class="wr" style="flex-wrap:wrap;gap:8px;margin-bottom:10px"><span style="font-size:12px;color:#9aa6c4">Kleur model:</span><button class="stlSw" data-k="" title="standaard (blauwgrijs)" style="background:linear-gradient(135deg,#a0b9d2,#465f82)"></button><button class="stlSw" data-k="#9aa3ad" title="#9aa3ad" style="background:#9aa3ad"></button><button class="stlSw" data-k="#e8ecf0" title="#e8ecf0" style="background:#e8ecf0"></button><button class="stlSw" data-k="#c9a84a" title="#c9a84a" style="background:#c9a84a"></button><button class="stlSw" data-k="#6aa57a" title="#6aa57a" style="background:#6aa57a"></button><button class="stlSw" data-k="#c26a63" title="#c26a63" style="background:#c26a63"></button><button class="stlSw" data-k="#d98a3d" title="#d98a3d" style="background:#d98a3d"></button><button class="stlSw" data-k="#3a3f48" title="#3a3f48" style="background:#3a3f48"></button><input id="stlKleurIn" type="color" value="#9aa3ad" title="Eigen kleur" style="width:34px;height:30px;padding:0;border:1px solid #3d4c6c;background:none"></div>
 <div class="kn"><button id="stlWis">Model wissen</button><button id="stlSluit" class="ok">Sluiten</button></div></div></div>
 <div id="wisDlg"><div class="box"><div class="tt">Wisselpositie (mm, t.o.v. het nulpunt)</div><div style="font-size:12px;color:#9aa6c4;margin-bottom:8px">Waar staat de frees na een toolwissel? De eerste beweging van elke tool wordt dan als ijlgang vanaf dit punt getekend. Assen van de tekening, zonder verdraaiing.</div><div class="wr"><label>X <input id="wisX" type="text" inputmode="decimal" autocomplete="off"></label><label>Y <input id="wisY" type="text" inputmode="decimal" autocomplete="off"></label><label>Z <input id="wisZ" type="text" inputmode="decimal" autocomplete="off"></label></div><div class="kn"><button id="wisWis">Uitzetten</button><button id="wisNee">Annuleer</button><button id="wisOk" class="ok">Opslaan</button></div></div></div>
 <div id="diaDlg"><div class="box"><div class="tt" id="diaTt"></div><input id="diaIn" type="text" inputmode="decimal" autocomplete="off" placeholder="Diameter in mm"><div class="kn"><button id="diaWis">Wissen</button><button id="diaNee">Annuleer</button><button id="diaOk" class="ok">Opslaan</button></div></div></div>
@@ -194,7 +197,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 17:56</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 18:01</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><button id="stlBtn" title="STL-model laden en uitlijnen">🧊 STL</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -1585,7 +1588,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       const mk = (t, src) => { const x = g.createShader(t); g.shaderSource(x, src); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) { gl.fout = 'shader: ' + g.getShaderInfoLog(x); throw 0; } return x; };
       const pr = g.createProgram();
       const VS = 'attribute vec3 p;attribute vec3 n;uniform vec3 r0,r1,r2,c;uniform vec4 u;uniform vec2 wh;varying float sh;void main(){vec3 d=p-c;float sx=wh.x*.5+u.y+u.x*dot(r0,d);float sy=wh.y*.5+u.z+u.x*dot(r1,d);gl_Position=vec4(sx/wh.x*2.-1.,1.-sy/wh.y*2.,dot(r2,d)*u.w,1.);sh=abs(dot(n,r2));}'; g.attachShader(pr, mk(g.VERTEX_SHADER, VS));
-      g.attachShader(pr, mk(g.FRAGMENT_SHADER, 'precision mediump float;varying float sh;uniform float mode;void main(){if(mode>.5){gl_FragColor=vec4(.69,.77,.89,1.);}else{gl_FragColor=vec4((70.+90.*sh)/255.,(95.+90.*sh)/255.,(130.+80.*sh)/255.,1.);}}'));
+      g.attachShader(pr, mk(g.FRAGMENT_SHADER, 'precision mediump float;varying float sh;uniform float mode;uniform vec3 cl,cd,ce;void main(){if(mode>.5){gl_FragColor=vec4(ce,1.);}else{gl_FragColor=vec4(mix(cd,cl,sh),1.);}}'));
       g.linkProgram(pr); if (!g.getProgramParameter(pr, g.LINK_STATUS)) { gl.fout = 'link: ' + g.getProgramInfoLog(pr); throw 0; }
       const pd = g.createProgram(); g.attachShader(pd, mk(g.VERTEX_SHADER, VS));
       g.attachShader(pd, mk(g.FRAGMENT_SHADER, 'precision highp float;varying float sh;void main(){float z=gl_FragCoord.z*255.*255.*255.;float a=floor(z/65025.);float b=floor((z-a*65025.)/255.);float c=floor(z-a*65025.-b*255.);gl_FragColor=vec4(a/255.,b/255.,c/255.,1.);}'));
@@ -1616,6 +1619,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     // schaal naar fysieke pixels: wh blijft in css-pixels, viewport doet de rest
     const lp = g.getAttribLocation(gl.prog, 'p'), ln = g.getAttribLocation(gl.prog, 'n');
     g.enable(g.POLYGON_OFFSET_FILL); g.polygonOffset(1, 1);
+    const KL = stlKleur(); U('cl', ...KL.cl.map(v => v / 255)); U('cd', ...KL.cd.map(v => v / 255)); U('ce', ...KL.ce.map(v => v / 255));
     U('mode', 0);
     g.bindBuffer(g.ARRAY_BUFFER, gl.bufT); g.enableVertexAttribArray(lp); g.vertexAttribPointer(lp, 3, g.FLOAT, false, 0, 0);
     g.bindBuffer(g.ARRAY_BUFFER, gl.bufN); g.enableVertexAttribArray(ln); g.vertexAttribPointer(ln, 3, g.FLOAT, false, 0, 0);
@@ -1682,23 +1686,35 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       lijst.sort((a, b) => b[0] - a[0]);
       for (const l of lijst) {
         const t = l[1], sh = Math.abs(stl.nw[t*3] * R[0] + stl.nw[t*3+1] * R[1] + stl.nw[t*3+2] * R[2]);
-        ctx.fillStyle = `rgba(${70 + 90 * sh | 0},${95 + 90 * sh | 0},${130 + 80 * sh | 0},${stl.p.dicht ? 1 : 0.3})`;
+        const KL = stlKleur(); ctx.fillStyle = `rgba(${KL.cd[0] + (KL.cl[0] - KL.cd[0]) * sh | 0},${KL.cd[1] + (KL.cl[1] - KL.cd[1]) * sh | 0},${KL.cd[2] + (KL.cl[2] - KL.cd[2]) * sh | 0},${stl.p.dicht ? 1 : 0.3})`;
         ctx.beginPath(); ctx.moveTo(l[2], l[3]); ctx.lineTo(l[4], l[5]); ctx.lineTo(l[6], l[7]); ctx.closePath(); ctx.fill();
       }
     }
     ctx.beginPath();
     const e = stl.ew;
     for (let i = 0; i < e.length; i += 6) { projectie(e[i], e[i+1], e[i+2], q0); projectie(e[i+3], e[i+4], e[i+5], q1); ctx.moveTo(q0[0], q0[1]); ctx.lineTo(q1[0], q1[1]); }
-    ctx.setLineDash([]); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(175,195,225,0.6)'; ctx.stroke();
+    ctx.setLineDash([]); ctx.lineWidth = 1; { const KL = stlKleur(); ctx.strokeStyle = `rgba(${KL.ce[0] | 0},${KL.ce[1] | 0},${KL.ce[2] | 0},0.6)`; } ctx.stroke();
     stlMerk();
   }
   const fm = v => (Math.round(v * 10) / 10).toString();
-  function stlInfo() {
+  function stlInfo() {   // alleen de bestandsnaam; een waarschuwing als het model niet dicht getekend kan worden
     const el = $('stlInfo'); if (!el) return;
     if (!stl.tv) { el.textContent = 'Nog geen STL gekozen.'; return; }
-    const b = stl.bb, w = stl.wbb;
-    el.innerHTML = `<b>${esc(stl.naam)}</b> · ${stl.nTri} driehoeken<br>Model: ${fm(b[1][0]-b[0][0])} × ${fm(b[1][1]-b[0][1])} × ${fm(b[1][2]-b[0][2])}<br>In het programma: X ${fm(w[0][0])} … ${fm(w[1][0])} · Y ${fm(w[0][1])} … ${fm(w[1][1])} · Z ${fm(w[0][2])} … ${fm(w[1][2])}<br>STL-nulpunt ligt op: X ${fm(stl.tf(0,0,0)[0])} · Y ${fm(stl.tf(0,0,0)[1])} · Z ${fm(stl.tf(0,0,0)[2])}<br>Weergave: ${esc(stl.modus || '…')}`;
+    el.innerHTML = `<b>${esc(stl.naam)}</b> · ${stl.nTri} driehoeken` + (/^ALLEEN LIJNEN/.test(stl.modus || '') ? `<br><span style="color:#ff9a9a">${esc(stl.modus)}</span>` : '');
   }
+  function stlKleur() {   // lichte/donkere tint van het model (voor de belichting) en de randkleur
+    const k = stl.p && stl.p.kleur, m = k && /^#([0-9a-f]{6})$/i.exec(k);
+    if (!m) return { cl: [160, 185, 210], cd: [70, 95, 130], ce: [176, 196, 227] };
+    const c = [0, 2, 4].map(i => parseInt(m[1].substr(i, 2), 16)), lum = (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
+    return { cl: c, cd: c.map(v => v * 0.5), ce: lum > 0.45 ? c.map(v => v * 0.4) : c.map(v => v + (255 - v) * 0.6) };
+  }
+  function stlKleurUI() {
+    const k = (stl.p && stl.p.kleur) || '';
+    document.querySelectorAll('#stlDlg .stlSw').forEach(b => b.classList.toggle('act', (b.dataset.k || '') === k));
+    if (k) $('stlKleurIn').value = k;
+  }
+  document.querySelectorAll('#stlDlg .stlSw').forEach(b => b.addEventListener('click', () => { if (!stl.tv) return; stl.p.kleur = b.dataset.k || null; stlKleurUI(); stlBewaar(); tekenen(); }));
+  $('stlKleurIn').addEventListener('input', () => { if (!stl.tv) return; stl.p.kleur = $('stlKleurIn').value; stlKleurUI(); stlBewaar(); tekenen(); });
   function stlUitUI() {
     const g = id => parseFloat(String($(id).value).replace(',', '.')) || 0;
     Object.assign(stl.p, { ax: +$('stlAx').value, ay: +$('stlAy').value, az: +$('stlAz').value, ox: g('stlOx'), oy: g('stlOy'), oz: g('stlOz'), rot: g('stlRot'), rx: g('stlRotX'), ry: g('stlRotY'), tonen: $('stlTonen').checked, vlak: $('stlVlak').checked, dicht: $('stlDicht').checked, verberg: $('stlVerberg').checked, nul: $('stlNulTonen').checked });
@@ -1706,7 +1722,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   }
   function stlNaarUI() {
     const p = stl.p; $('stlAx').value = p.ax; $('stlAy').value = p.ay; $('stlAz').value = p.az; $('stlOx').value = p.ox; $('stlOy').value = p.oy; $('stlOz').value = p.oz; $('stlRot').value = p.rot; $('stlRotX').value = p.rx || 0; $('stlRotY').value = p.ry || 0;
-    $('stlTonen').checked = p.tonen; $('stlVlak').checked = p.vlak; $('stlDicht').checked = p.dicht !== false; $('stlVerberg').checked = p.verberg !== false; $('stlNulTonen').checked = p.nul !== false;
+    $('stlTonen').checked = p.tonen; $('stlVlak').checked = p.vlak; $('stlDicht').checked = p.dicht !== false; $('stlVerberg').checked = p.verberg !== false; $('stlNulTonen').checked = p.nul !== false; stlKleurUI();
   }
   function stlBewaar() {   // het model + de uitlijning onthouden bij dit programma (alleen in deze browser)
     clearTimeout(stlBewaar.t);
