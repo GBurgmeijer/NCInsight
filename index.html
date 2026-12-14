@@ -208,7 +208,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 20:17</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 20:22</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><button id="stlBtn" title="STL-model laden en uitlijnen">🧊 STL</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -1815,7 +1815,9 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     const a = [0, 0, 0], b = [0, 0, 0]; projectie(p[0], p[1], p[2], a); projectie(q[0], q[1], q[2], b);
     ctx.save(); ctx.strokeStyle = kl; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.restore();
     ctx.save(); ctx.fillStyle = kl; [a, b].forEach(r => { ctx.beginPath(); ctx.arc(r[0], r[1], 4, 0, 6.2832); ctx.fill(); }); ctx.restore();
-    if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 40) stlPil(t, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, kl);
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 40) stlPil(t, mx, my, kl);
+    else { ctx.save(); ctx.font = '600 13px sans-serif'; const bw = ctx.measureText(t).width + 16; ctx.restore(); stlPil(t, mx + bw / 2 + 12, my - 4, kl); }   // korte maat: label er gewoon naast
   }
   function stlMerk() {
     stlPilen.length = 0;
