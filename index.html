@@ -194,7 +194,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 17:26</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 17:34</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><button id="stlBtn" title="STL-model laden en uitlijnen">🧊 STL</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -1809,7 +1809,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     $('stlVlakInfo').classList.toggle('actief', !!aan && vl); $('stlVlakInfo').textContent = aan && vl ? '✕ Vlak info stoppen' : 'Vlak info';
     $('stlVan').classList.toggle('actief', !!aan && !meet && !vl); $('stlVan').textContent = aan && !meet && !vl ? '✕ Verplaatsen annuleren' : 'Verplaats van → naar';
     $('stlMeet').classList.toggle('actief', !!aan && meet); $('stlMeet').textContent = aan && meet ? '✕ Meten annuleren' : 'Meet van → naar';
-    if (aan) { stlPik.meet = null; stlPik.vlak = null; $('stlMeetInfo').textContent = ''; $('stlDlg').querySelector('.box').classList.add('klein'); $('stlPijl').textContent = '▴ uitklappen'; stlBalk(); status(vl ? 'Tik een vlak van het model aan.' : meet ? '1/2: tik punt A aan (een punt van het model of van het programma).' : '1/2: tik op een hoek of punt van het MODEL (het punt dat je wilt verplaatsen).', true); }
+    if (aan) { stlPik.meet = null; stlPik.vlak = null; $('stlMeetInfo').textContent = ''; $('stlDlg').querySelector('.box').classList.add('klein'); $('stlPijl').textContent = '▴ uitklappen'; stlBalk(); status(vl ? 'Tik een vlak van het model aan.' : meet ? '1/2: tik punt A aan (een punt van het model of van het programma).' : '1/2: tik op een hoek of punt van het MODEL (het punt dat je wilt verplaatsen).', !vl && !meet); }
     tekenen();
   }
   function stlBronModel(cb) { const e = stl.ew; for (let i = 0; i < e.length; i += 3) cb(e[i], e[i+1], e[i+2]); const O = stl.tf(0, 0, 0); cb(O[0], O[1], O[2]); }
@@ -1856,7 +1856,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     const dn = (P[0] - lastNP[0]) * n[0] + (P[1] - lastNP[1]) * n[1] + (P[2] - lastNP[2]) * n[2];
     lijst.push(['t.o.v. getoond nulpunt (loodrecht): ' + fz(dn), '#4de1ff']);
     stlPik.vlak = { P, n, tri, regels: lijst }; stlCodeOpen();
-    status('Vlak: ' + lijst[0][0].slice(0, 60) + (lijst.length > 2 ? ' (+' + (lijst.length - 2) + ' meer)' : ''), true); tekenen();
+    status('Vlak: ' + lijst[0][0].slice(0, 60) + (lijst.length > 2 ? ' (+' + (lijst.length - 2) + ' meer)' : ''), false); tekenen();
   }
   function stlPikKlik(mx, my) {
     if (stlPik.modus === 'vlak') { stlVlakPik(mx, my); return; }
@@ -1864,7 +1864,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     if (stlPik.stap === 1) {
       const p = stlSnap(mx, my, meet ? (cb => { stlBronModel(cb); stlBronProg(cb); }) : stlBronModel);
       if (!p) { status(meet ? 'Geen punt dichtbij; tik dichter bij een hoek, rand, baan of gat.' : 'Geen punt van het model dichtbij; tik dichter bij een hoek of rand.', true); return; }
-      stlPik.van = p; stlPik.stap = 2; status(meet ? '2/2: tik punt B aan.' : '2/2: tik nu op het punt in het PROGRAMMA (bijvoorbeeld een gat of het eindpunt van een baan) waar dat punt naartoe moet.', true); tekenen(); return;
+      stlPik.van = p; stlPik.stap = 2; status(meet ? '2/2: tik punt B aan.' : '2/2: tik nu op het punt in het PROGRAMMA (bijvoorbeeld een gat of het eindpunt van een baan) waar dat punt naartoe moet.', !meet); tekenen(); return;
     }
     const p = stlSnap(mx, my, meet ? (cb => { stlBronModel(cb); stlBronProg(cb); }) : stlBronProg);
     if (!p) { status(meet ? 'Geen punt dichtbij; tik dichter bij een hoek, rand, baan of gat.' : 'Geen punt van het programma dichtbij; tik dichter bij een baan, gat of het nulpunt.', true); return; }
@@ -1872,7 +1872,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     if (meet) {
       const d = Math.hypot(dx, dy, dz); stlPik.meet = { a: v, b: p, d };
       const tx = 'Meting A → B: ΔX ' + fm(dx) + ' · ΔY ' + fm(dy) + ' · ΔZ ' + fm(dz) + ' · afstand ' + fm(d);
-      $('stlMeetInfo').textContent = tx; stlCodeOpen(); stlPikZet(false); status(tx, true); return;
+      $('stlMeetInfo').textContent = tx; stlCodeOpen(); stlPikZet(false); status(tx, false); return;
     }
     const as = [$('stlAsX').checked, $('stlAsY').checked, $('stlAsZ').checked], d3 = [dx, dy, dz].map((q, k) => as[k] ? q : 0);
     $('stlOx').value = fm((parseFloat($('stlOx').value) || 0) + d3[0]); $('stlOy').value = fm((parseFloat($('stlOy').value) || 0) + d3[1]); $('stlOz').value = fm((parseFloat($('stlOz').value) || 0) + d3[2]);
