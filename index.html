@@ -192,7 +192,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 16:43</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 16:48</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><button id="stlBtn" title="STL-model laden en uitlijnen">🧊 STL</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -340,7 +340,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     lijnNaar(x, y, z, rapid, boog, regel) {
       if (!this.tool) this.nieuweTool(0, 'Geen tool', regel);
       const p = this.machine(x, y, z);
-      this.sec.M = this.M; this.sec.nul = this.nul.slice();
+      this.sec.M = this.M; this.sec.nul = this.nul.slice(); this.sec.Mnom = this.Mnom || this.M; this.sec.Nnom = (this.Nnom || this.nul).slice();
       if (!this.last && WISSEL) {   // eerste beweging na een toolwissel: ijlgang vanaf de ingestelde wisselpositie (t.o.v. het nulpunt)
         const w = [this.nul[0] + WISSEL.x, this.nul[1] + WISSEL.y, this.nul[2] + WISSEL.z];
         this.res.segs.push(w[0], w[1], w[2], p[0], p[1], p[2]);
@@ -715,7 +715,15 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     let keerNu = false;
     const Ide = M => M.every((r, i) => r.every((v, j) => Math.abs(v - (i === j ? 1 : 0)) < 0.0001));
     const frameGedraaid = () => !Ide(frameM) || Math.abs(frameZ) > 0.001;
-    function berekenFrame() {
+    function berekenFrame() {   // B.M/B.nul = wat getekend wordt; B.Mnom/B.Nnom = het bedoelde CPL-vlak (ook bij een verticale kop die van boven werkt)
+      if (vertKop) {
+        const c0 = cur ? cur.slice() : cur, sM = B.M, sN = B.nul;
+        vertKop = false; berekenFrame0(); B.Mnom = B.M; B.Nnom = B.nul; vertKop = true;
+        B.M = sM; B.nul = sN; cur = c0;
+        berekenFrame0();
+      } else { berekenFrame0(); B.Mnom = B.M; B.Nnom = B.nul; }
+    }
+    function berekenFrame0() {
       let pM = planeM, pN = planeNul;
       if (vertKop) { pM = I3(); pN = [0,0,0]; }
       else if (kopAan) {
@@ -1814,11 +1822,11 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     // CPL-vlakken (secties met bewerkingen) waarvan de Z-as loodrecht op dit vlak staat
     const gebruikt = new Set(res.meta.map(m => m.sec)), gezien = new Set(), regels = [], fz = v => fm(Math.abs(v) < 0.0005 ? 0 : v);
     for (const si of gebruikt) {
-      const sc = res.secties[si]; if (!sc || !sc.M) continue; const M = sc.M, ax = [M[0][2], M[1][2], M[2][2]], al = Math.hypot(...ax) || 1;
+      const sc = res.secties[si]; if (!sc || !sc.M) continue; const M = sc.Mnom || sc.M, nl0 = sc.Nnom || sc.nul, ax = [M[0][2], M[1][2], M[2][2]], al = Math.hypot(...ax) || 1;
       const par = (ax[0] * n[0] + ax[1] * n[1] + ax[2] * n[2]) / al; if (Math.abs(par) < 0.9995) continue;
-      const d = [P[0] - sc.nul[0], P[1] - sc.nul[1], P[2] - sc.nul[2]], z = [0, 1, 2].map(j => (M[0][j] * d[0] + M[1][j] * d[1] + M[2][j] * d[2]))[2];
+      const d = [P[0] - nl0[0], P[1] - nl0[1], P[2] - nl0[2]], z = [0, 1, 2].map(j => (M[0][j] * d[0] + M[1][j] * d[1] + M[2][j] * d[2]))[2];
       const lab = sc.cpl || sc.naam || 'zonder CPL-commentaar', sl = lab + '|' + fm(z); if (gezien.has(sl)) continue; gezien.add(sl);
-      regels.push(['Z ' + fz(z) + ' · CPL ' + lab.trim().replace(/\s+/g, ' '), '#ffe14d']);
+      regels.push(['Z ' + fz(z) + ' · ' + ('CPL ' + lab.trim().replace(/^CPL\s+/i, '')).replace(/\s+/g, ' '), '#ffe14d']);
     }
     const lijst = regels.length > 7 ? regels.slice(0, 7).concat([['… en ' + (regels.length - 7) + ' meer', '#9aa6c4']]) : regels;
     if (!lijst.length) lijst.push(['Geen CPL-vlak parallel aan dit vlak', '#ff9a9a']);
