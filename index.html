@@ -174,7 +174,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 <body><div id="stlDlg"><div class="box"><div class="tt" id="stlTt" style="cursor:pointer" title="Tik om het venster in/uit te klappen">STL-model uitlijnen <span id="stlPijl" style="float:right;color:#9fc0ff">▾ inklappen</span></div>
 <input type="file" id="stlFile" accept=".stl" hidden>
 <div class="kn" style="justify-content:flex-start;margin-bottom:8px"><button id="stlKies">📂 STL kiezen…</button><button id="stlBeeld">Model in beeld</button></div>
-<div class="kn" style="justify-content:flex-start;margin-bottom:8px;flex-wrap:wrap"><button id="stlMidNul" title="Midden van het blok op X0 Y0 Z0">Midden op nulpunt</button><button id="stlMidProg" title="Midden (X,Y) van het blok op het midden van de bewerkingen; bovenkant op de hoogste bewerking">Midden op programma</button><button id="stlVan" title="Tik een punt van het model aan en daarna het punt in het programma waar het naartoe moet">Verplaats van → naar</button><button id="stlMeet" title="Meet de afstand tussen twee punten (model of programma): ΔX, ΔY, ΔZ en de afstand">Meet van → naar</button></div>
+<div class="kn" style="justify-content:flex-start;margin-bottom:8px;flex-wrap:wrap"><button id="stlMidNul" title="Midden van het blok op X0 Y0 Z0">Midden op nulpunt</button><button id="stlMidProg" title="Midden (X,Y) van het blok op het midden van de bewerkingen; bovenkant op de hoogste bewerking">Midden op programma</button><button id="stlVan" title="Tik een punt van het model aan en daarna het punt in het programma waar het naartoe moet">Verplaats van → naar</button><button id="stlMeet" title="Meet de afstand tussen twee punten (model of programma): ΔX, ΔY, ΔZ en de afstand">Meet van → naar</button><button id="stlMeetWis" title="Haal de meting uit beeld">Wis meting</button></div>
 <div class="wr" style="flex-wrap:wrap;margin-bottom:6px"><span style="font-size:12px;color:#9aa6c4">Verplaatsen alleen over:</span><label style="flex:none"><input id="stlAsX" type="checkbox" checked style="width:auto"> X</label><label style="flex:none"><input id="stlAsY" type="checkbox" checked style="width:auto"> Y</label><label style="flex:none"><input id="stlAsZ" type="checkbox" checked style="width:auto"> Z</label></div>
 <div id="stlMeetInfo" style="font-size:12px;color:#4de1ff;margin-bottom:6px"></div>
 <div id="stlInfo" style="font-size:12px;color:#9aa6c4;margin-bottom:8px"></div>
@@ -192,7 +192,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 12:55</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 13:08</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><button id="stlBtn" title="STL-model laden en uitlijnen">🧊 STL</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -1738,14 +1738,18 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       ctx.save(); ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(o[0], o[1], 9, 0, 6.2832); ctx.moveTo(o[0] - 14, o[1]); ctx.lineTo(o[0] + 14, o[1]); ctx.moveTo(o[0], o[1] - 14); ctx.lineTo(o[0], o[1] + 14); ctx.stroke();
       ctx.fillStyle = '#ffe14d'; ctx.font = '12px sans-serif'; ctx.fillText(stlPik.modus === 'meet' ? 'A' : 'van', o[0] + 12, o[1] - 10); ctx.restore();
     }
-    if (stlPik.meet && $('stlDlg').classList.contains('aan')) {   // meting: trap langs X (rood), Y (groen), Z (blauw) en de rechte lijn
+    if (stlPik.meet) {   // meting: trap langs X (rood), Y (groen), Z (blauw) en de rechte lijn
       const a = stlPik.meet.a, b = stlPik.meet.b, P = [[a[0], a[1], a[2]], [b[0], a[1], a[2]], [b[0], b[1], a[2]], [b[0], b[1], b[2]]], kl = ['#ff5a5a', '#5aff7a', '#6a8aff'], pp = P.map(q => { const r = [0, 0, 0]; projectie(q[0], q[1], q[2], r); return r; });
       ctx.save(); ctx.lineWidth = 2.2; ctx.setLineDash([]);
       for (let k = 0; k < 3; k++) { ctx.strokeStyle = kl[k]; ctx.beginPath(); ctx.moveTo(pp[k][0], pp[k][1]); ctx.lineTo(pp[k+1][0], pp[k+1][1]); ctx.stroke(); }
       ctx.strokeStyle = '#4de1ff'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(pp[0][0], pp[0][1]); ctx.lineTo(pp[3][0], pp[3][1]); ctx.stroke(); ctx.setLineDash([]);
       [[pp[0], 'A'], [pp[3], 'B']].forEach(([r, n]) => { ctx.fillStyle = '#4de1ff'; ctx.beginPath(); ctx.arc(r[0], r[1], 5, 0, 6.2832); ctx.fill(); ctx.font = 'bold 13px sans-serif'; ctx.fillText(n, r[0] + 8, r[1] - 8); });
-      const mx = (pp[0][0] + pp[3][0]) / 2, my = (pp[0][1] + pp[3][1]) / 2, tx = 'afstand ' + fm(stlPik.meet.d);
-      ctx.font = '12px sans-serif'; ctx.fillStyle = 'rgba(10,14,24,0.75)'; ctx.fillRect(mx - 4, my - 16, ctx.measureText(tx).width + 8, 18); ctx.fillStyle = '#4de1ff'; ctx.fillText(tx, mx, my - 3);
+      const m = stlPik.meet, rg = [['ΔX ' + fm(m.b[0] - m.a[0]), '#ff8a8a'], ['ΔY ' + fm(m.b[1] - m.a[1]), '#7dffa0'], ['ΔZ ' + fm(m.b[2] - m.a[2]), '#8fa8ff'], ['afstand ' + fm(m.d), '#4de1ff']];
+      ctx.font = 'bold 14px sans-serif'; const bw = Math.max(...rg.map(r => ctx.measureText(r[0]).width)) + 16, bh = rg.length * 20 + 10;
+      let bx = (pp[0][0] + pp[3][0]) / 2 + 12, by = (pp[0][1] + pp[3][1]) / 2 - bh / 2;
+      bx = Math.max(4, Math.min(W - bw - 4, bx)); by = Math.max(4, Math.min(H - bh - 4, by));
+      ctx.fillStyle = 'rgba(10,14,24,0.88)'; ctx.strokeStyle = '#4de1ff'; ctx.lineWidth = 1; ctx.fillRect(bx, by, bw, bh); ctx.strokeRect(bx, by, bw, bh);
+      rg.forEach((r, k) => { ctx.fillStyle = r[1]; ctx.fillText(r[0], bx + 8, by + 20 + k * 20); });
       ctx.restore();
     }
   }
@@ -1787,6 +1791,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     stlPikZet(false); stlUitUI(); status('Model verplaatst: X ' + fm(d3[0]) + '  Y ' + fm(d3[1]) + '  Z ' + fm(d3[2]) + (as.every(Boolean) ? '' : ' (alleen de aangevinkte assen)'), true);
   }
   $('stlVan').addEventListener('click', () => { if (!stl.tv) { status('Kies eerst een STL.', true); return; } stlPikZet(!(stlPik.stap && stlPik.modus === 'verplaats'), 'verplaats'); });
+  $('stlMeetWis').addEventListener('click', () => { stlPik.meet = null; $('stlMeetInfo').textContent = ''; tekenen(); });
   $('stlMeet').addEventListener('click', () => { if (!stl.tv) { status('Kies eerst een STL.', true); return; } stlPikZet(!(stlPik.stap && stlPik.modus === 'meet'), 'meet'); });
   function stlOpen() {
     if (!res) { status('Open eerst een NC-bestand; het model wordt daarop uitgelijnd.', true); return; }
@@ -1972,7 +1977,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       for (let i = a; i <= b && !ijlSim; i++) {
         projectie(s[i*6], s[i*6+1], s[i*6+2], p0);
         if (i === b) projectie(ep[0], ep[1], ep[2], p1); else projectie(s[i*6+3], s[i*6+4], s[i*6+5], p1);
-        ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]);
+        occLijn(p0, p1);
       }
       ctx.stroke();
       if (sim.modus || dimLijn) {   // actuele Z-hoogte van het eindpunt (tijdens simuleren of na een klik) van de frees (in het vlak van de regel, t.o.v. het nulpunt)
