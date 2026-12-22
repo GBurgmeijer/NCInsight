@@ -190,7 +190,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 <div id="stlDlg"><div class="box"><div class="tt" id="stlTt" style="cursor:pointer" title="Tik om het venster in/uit te klappen">STL-model uitlijnen <span id="stlPijl" style="float:right;color:#9fc0ff">▾ inklappen</span></div>
 <input type="file" id="stlFile" accept=".stl" hidden>
 <div class="kn" style="justify-content:flex-start;margin-bottom:8px"><button id="stlKies">📂 STL kiezen…</button><button id="stlBeeld">Model in beeld</button></div>
-<div class="kn" style="justify-content:flex-start;margin-bottom:8px;flex-wrap:wrap"><button id="stlMidNul" title="Midden van het blok op X0 Y0 Z0">Midden op nulpunt</button><button id="stlMidProg" title="Midden (X,Y) van het blok op het midden van de bewerkingen; bovenkant op de hoogste bewerking">Midden op programma</button><button id="stlVan" title="Tik een punt van het model aan en daarna het punt in het programma waar het naartoe moet">Verplaats van → naar</button><button id="stlMeetOpen" title="Open het meetvenster: vlak/gat info en meten tussen punten, vlakken en gaten">📏 Meten</button><button id="stlGat" hidden title="Tik op de bovenrand van een gat in het model: diameter, diepte en positie in de CPL">Gat meten</button></div>
+<div class="kn" style="justify-content:flex-start;margin-bottom:8px;flex-wrap:wrap"><button id="stlVan" title="Tik een punt van het model aan en daarna het punt in het programma waar het naartoe moet">Verplaats van → naar</button><button id="stlMeetOpen" title="Open het meetvenster: vlak/gat info en meten tussen punten, vlakken en gaten">📏 Meten</button><button id="stlGat" hidden title="Tik op de bovenrand van een gat in het model: diameter, diepte en positie in de CPL">Gat meten</button></div>
 <div class="wr" style="flex-wrap:wrap;margin-bottom:6px"><span style="font-size:12px;color:#9aa6c4">Verplaatsen alleen over:</span><label style="flex:none"><input id="stlAsX" type="checkbox" checked style="width:auto"> X</label><label style="flex:none"><input id="stlAsY" type="checkbox" checked style="width:auto"> Y</label><label style="flex:none"><input id="stlAsZ" type="checkbox" checked style="width:auto"> Z</label></div>
 <div class="kn" style="justify-content:flex-start;margin-bottom:6px;flex-wrap:wrap"><button id="stlAuto" title="Zoekt zelf de verschuiving, en een draaiing om Z in stappen van 90°, waarbij de NC-gaten het best op de ronde gaten van het model vallen. Een draaiing die je zelf hebt ingesteld blijft staan.">Auto uitlijnen</button><button id="stlAutoTerug" title="Zet de uitlijning terug van vóór de laatste Auto" disabled>Auto ongedaan</button></div>
 <div class="wr" style="flex-wrap:wrap;margin-bottom:6px"><label style="flex:none"><input id="stlAutoVgl" type="checkbox" checked style="width:auto"> Gaten groen/rood</label><label style="flex:none" title="Toegestane afwijking tussen NC-gat en modelgat (mm)">band <input id="stlBand" type="text" inputmode="decimal" autocomplete="off" value="0.04" style="width:52px"></label><label style="flex:none" title="Tot deze afstand (mm) hoort een modelgat nog bij een NC-gat">zoek <input id="stlZoek" type="text" inputmode="decimal" autocomplete="off" value="2" style="width:44px"></label></div>
@@ -213,7 +213,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v22-12 13:22</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v22-12 13:47</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><button id="stlBtn" title="STL-model laden en uitlijnen">🧊 STL</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -1969,13 +1969,17 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     }
     return { o: t };
   }
+  function autoZijwaarts(pl, m, o) {   // het NC-gat minus het modelgat, dwars op de hartlijn (machinecoordinaten)
+    const vx = pl.p[0] - m.e1[0] - o[0], vy = pl.p[1] - m.e1[1] - o[1], vz = pl.p[2] - m.e1[2] - o[2], a = vx * m.n[0] + vy * m.n[1] + vz * m.n[2];
+    return [vx - a * m.n[0], vy - a * m.n[1], vz - a * m.n[2]];
+  }
   function autoStatusBereken(plekken, mh, o) {   // per NC-plek: 0 binnen de band, 1 buiten de band (er is wel een modelgat binnen de zoekafstand), 2 geen modelgat in de buurt
     const st = new Map(); let ok = 0, fout = 0, extra = 0;
     for (const pl of plekken) {
-      let best = -1;
-      for (const m of autoKand(pl, mh, o, autoOpt.zoek)) { const d = autoHoort(pl, m, o, autoOpt.zoek); if (d >= 0 && (best < 0 || d < best)) best = d; }
+      let best = -1, bm = null;
+      for (const m of autoKand(pl, mh, o, autoOpt.zoek)) { const d = autoHoort(pl, m, o, autoOpt.zoek); if (d >= 0 && (best < 0 || d < best)) { best = d; bm = m; } }
       const s = best < 0 ? 2 : best <= autoOpt.band ? 0 : 1;
-      st.set(pl.k, { s, d: best }); if (s === 0) ok++; else if (s === 1) fout++; else extra++;
+      st.set(pl.k, { s, d: best, v: bm ? autoZijwaarts(pl, bm, o) : null }); if (s === 0) ok++; else if (s === 1) fout++; else extra++;
     }
     return { st, ok, fout, extra, n: plekken.length };
   }
@@ -2030,7 +2034,8 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     a.disabled = !stl.tv; t.disabled = !n; t.textContent = n ? 'Auto ongedaan (' + n + ')' : 'Auto ongedaan';
     const lv = $('stlAutoLive'); if (!lv) return;
     let au = null; try { au = (autoSt && autoSt.gebruikt && $('stlAutoVgl').checked && stl.aan) ? autoStatus() : null; } catch (e) { au = null; }
-    lv.innerHTML = au ? `<span style="color:#35d07f">${au.ok} binnen de band</span> · <span style="color:#ff4d4d">${au.fout} erbuiten</span> · <span style="color:#b36bff">${au.extra} zonder modelgat</span>` : '';
+    const lk = (s, k, tekst) => k ? `<span data-as="${s}" style="cursor:pointer;text-decoration:underline" title="Tik: naar het volgende gat (en de regel in de code)">${tekst}</span>` : tekst;
+    lv.innerHTML = au ? `<span style="color:#35d07f">${au.ok} binnen de band</span> · <span style="color:#ff4d4d">${lk(1, au.fout, au.fout + ' erbuiten')}</span> · <span style="color:#b36bff">${lk(2, au.extra, au.extra + ' zonder modelgat')}</span>` : '';
   }
   function autoLeesOpt(opslaan) {   // band en zoekafstand uit de invoervelden
     const g = (id, std) => { const v = parseFloat(String($(id).value).replace(',', '.')); return isFinite(v) && v > 0 ? v : std; };
@@ -2043,6 +2048,32 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     if (!stl.wbb) return;
     const w = stl.wbb, o = [0, 0, 0]; projectie((w[0][0] + w[1][0]) / 2, (w[0][1] + w[1][1]) / 2, (w[0][2] + w[1][2]) / 2, o);
     if (!(o[0] >= 0 && o[0] <= W && o[1] >= 0 && o[1] <= H)) stlFit();
+  }
+  function autoGatStatus(gi) {   // status van dit NC-gat t.o.v. het model, of null als Auto niet in gebruik is
+    if (!autoSt || !autoSt.gebruikt || !$('stlAutoVgl') || !$('stlAutoVgl').checked || !stl.aan || !res || !res.gaten[gi]) return null;
+    const au = autoStatus(); return au ? au.st.get(res.gaten[gi].k) || null : null;
+  }
+  function autoGatTekst(e) {   // een zin over dit gat, met de kant waar het naartoe afwijkt
+    const sg = v => (v >= 0 ? '+' : '') + v.toFixed(3);
+    if (e.s === 0) return 'Op het modelgat (afwijking ' + e.d.toFixed(3) + ' mm).';
+    if (e.s === 2) return 'Geen modelgat binnen ' + autoOpt.zoek + ' mm.';
+    return e.d.toFixed(3) + ' mm naast het modelgat (band ' + autoOpt.band + ')' + (e.v ? '; NC-gat t.o.v. het model: X ' + sg(e.v[0]) + ' Y ' + sg(e.v[1]) + ' Z ' + sg(e.v[2]) : '') + '.';
+  }
+  function autoMeld(gi) {   // na het aantikken van een gat: melden hoe het zit (statusregel)
+    const e = autoGatStatus(gi); if (e) status('Gat op regel ' + res.gaten[gi].line + ': ' + autoGatTekst(e), true);
+  }
+  function autoSpring(s) {   // naar het volgende NC-gat met deze status (1 = buiten de band, 2 = geen modelgat): kiezen, in beeld, en de regel in de code
+    const au = autoStatus(); if (!au || !res || !res.gaten) return;
+    const reps = gatReps(), lijst = res.gaten.filter(g => reps.has(g.i) && vis[g.tool] && (au.st.get(g.k) || {}).s === s);
+    if (!lijst.length) return;
+    const g = lijst.find(x => x.i > selGat) || lijst[0], n = lijst.indexOf(g) + 1;
+    selGat = g.i; $('gaten').checked = true;
+    view.cx = g.x; view.cy = g.y; view.cz = g.z; view.ox = view.oy = 0; pivot = null; zetPivotKnop();
+    if (fitSchaal > 0 && view.scale < fitSchaal * 3) view.scale = fitSchaal * 3;
+    const app = $('app'); if (app.classList.contains('full') && !app.classList.contains('t-code')) app.classList.add('t-code');   // in volledig beeld de code erbij openen
+    { const b = $('stlDlg').querySelector('.box'); if (!b.classList.contains('klein')) { b.classList.add('klein'); $('stlPijl').textContent = '▴ uitklappen'; stlBalk(); } }   // het venster klein, zodat het gat zichtbaar is
+    kiesRegel(g.line, true, null, g.i);
+    status('Gat ' + n + ' van ' + lijst.length + ' · regel ' + g.line + ': ' + autoGatTekst(au.st.get(g.k)) + (lijst.length > 1 ? ' Open het venster weer en tik nogmaals voor het volgende.' : ''), true);
   }
   // --- STL-nulpunt tonen en "verplaats van -> naar" (twee punten aantikken) ---
   const stlPik = { stap: 0, van: null, modus: 'verplaats', meet: null, vlak: null };
@@ -2436,15 +2467,6 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     for (const g of res.gaten) voeg(g.x, g.y, g.z);
     return b[0][0] > b[1][0] ? null : b;
   }
-  $('stlMidNul').addEventListener('click', () => {   // midden van het blok op het nulpunt (0, 0, 0)
-    if (!stl.tv) return;
-    $('stlAx').value = 1; $('stlAy').value = 1; $('stlAz').value = 1; ['stlOx', 'stlOy', 'stlOz'].forEach(id => { $(id).value = 0; }); stlUitUI(); stlFit();
-  });
-  $('stlMidProg').addEventListener('click', () => {   // midden (X, Y) van het blok op het midden van de bewerkingen, bovenkant op de hoogste bewerking
-    if (!stl.tv || !res) return; const b = stlBoundsNC(); if (!b) { status('Geen bewerkingen gevonden.', true); return; }
-    $('stlAx').value = 1; $('stlAy').value = 1; $('stlAz').value = 2;
-    $('stlOx').value = fm((b[0][0] + b[1][0]) / 2); $('stlOy').value = fm((b[0][1] + b[1][1]) / 2); $('stlOz').value = fm(b[1][2]); stlUitUI(); stlFit();
-  });
   $('stlBeeld').addEventListener('click', stlFit);
   // --- Auto uitlijnen: knoppen ---
   try { const o = JSON.parse(localStorage.getItem('ncinsight-autoopt') || 'null'); if (o && o.band > 0) { $('stlBand').value = o.band; if (o.zoek > 0) $('stlZoek').value = o.zoek; } } catch (e) {}
@@ -2476,6 +2498,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   });
   $('stlAutoVgl').addEventListener('change', () => { if ($('stlAutoVgl').checked) autoSt.gebruikt = true; autoKnoppen(); tekenen(); });
   for (const id of ['stlBand', 'stlZoek']) $(id).addEventListener('change', () => { autoLeesOpt(true); autoKnoppen(); tekenen(); });
+  $('stlAutoLive').addEventListener('click', ev => { const b = ev.target.closest ? ev.target.closest('[data-as]') : null; if (b) autoSpring(+b.dataset.as); });
   $('stlWis').addEventListener('click', () => { stlLeeg(); sPut('stl:' + bestandsnaam, null); stlInfo(); tekenen(); });
 
   let rafPending = false;
@@ -2935,7 +2958,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
         status('Draaipunt vastgelegd op het gat: machine X ' + gg.x.toFixed(1) + '  Y ' + gg.y.toFixed(1) + '  Z ' + gg.z.toFixed(1), true);
         return;
       }
-      selGat = g; kiesRegel(res.gaten[g].line, true, null, g); return;
+      selGat = g; kiesRegel(res.gaten[g].line, true, null, g); autoMeld(g); return;
     }
     klikOpBaan(zoekSegment(mouse.x, mouse.y), shift);
   }
@@ -3042,6 +3065,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     let h = `<div class="kop"><b>${e('Gat · T' + t.nr + (t.naam ? ' ' + t.naam : '') + (t.herhaling > 1 ? ' (' + t.herhaling + 'e)' : ''))}</b><button id="infoX">✕</button></div>`;
     h += chips;
     h += rij('Regel', g.line);
+    { const am = autoGatStatus(gi); if (am) h += rij('Model', '<span style="color:' + (am.s === 0 ? '#35d07f' : am.s === 1 ? '#ff4d4d' : '#b36bff') + '">' + e(autoGatTekst(am)) + '</span>'); }
     h += `<div class="code ed" data-n="${g.line}" title="Lang drukken of dubbelklikken = regel aanpassen">${e((res.regels[g.line - 1] || '').trim())}</div>`;
     // alleen wat een operator nodig heeft: het vlak zoals het in het programma is aangekondigd (CPL-commentaar); anders de technische vlaknaam
     const vlakTekst = sec.cpl || sec.naam;
