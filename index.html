@@ -166,6 +166,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 #stlDlg button{background:#2d3a52;color:#e6e9f2;border:1px solid #3d4c6c;padding:6px 10px;border-radius:4px;font:inherit}
 #stlDlg .kn .ok{background:#2a7a4b}
 #stlDlg button.actief{background:#a33;border-color:#d66}
+#stlDlg button:disabled{opacity:.4}
 #wisDlg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;align-items:center;justify-content:center}
 #wisDlg.aan{display:flex}
 #wisDlg .box{background:#1b2030;border:1px solid #3d4c6c;border-radius:8px;padding:16px;min-width:260px;max-width:90vw}
@@ -191,6 +192,10 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 <div class="kn" style="justify-content:flex-start;margin-bottom:8px"><button id="stlKies">📂 STL kiezen…</button><button id="stlBeeld">Model in beeld</button></div>
 <div class="kn" style="justify-content:flex-start;margin-bottom:8px;flex-wrap:wrap"><button id="stlMidNul" title="Midden van het blok op X0 Y0 Z0">Midden op nulpunt</button><button id="stlMidProg" title="Midden (X,Y) van het blok op het midden van de bewerkingen; bovenkant op de hoogste bewerking">Midden op programma</button><button id="stlVan" title="Tik een punt van het model aan en daarna het punt in het programma waar het naartoe moet">Verplaats van → naar</button><button id="stlMeetOpen" title="Open het meetvenster: vlak/gat info en meten tussen punten, vlakken en gaten">📏 Meten</button><button id="stlGat" hidden title="Tik op de bovenrand van een gat in het model: diameter, diepte en positie in de CPL">Gat meten</button></div>
 <div class="wr" style="flex-wrap:wrap;margin-bottom:6px"><span style="font-size:12px;color:#9aa6c4">Verplaatsen alleen over:</span><label style="flex:none"><input id="stlAsX" type="checkbox" checked style="width:auto"> X</label><label style="flex:none"><input id="stlAsY" type="checkbox" checked style="width:auto"> Y</label><label style="flex:none"><input id="stlAsZ" type="checkbox" checked style="width:auto"> Z</label></div>
+<div class="kn" style="justify-content:flex-start;margin-bottom:6px;flex-wrap:wrap"><button id="stlAuto" title="Zoekt zelf de verschuiving, en een draaiing om Z in stappen van 90°, waarbij de NC-gaten het best op de ronde gaten van het model vallen. Een draaiing die je zelf hebt ingesteld blijft staan.">Auto uitlijnen</button><button id="stlAutoTerug" title="Zet de uitlijning terug van vóór de laatste Auto" disabled>Auto ongedaan</button></div>
+<div class="wr" style="flex-wrap:wrap;margin-bottom:6px"><label style="flex:none"><input id="stlAutoVgl" type="checkbox" checked style="width:auto"> Gaten groen/rood</label><label style="flex:none" title="Toegestane afwijking tussen NC-gat en modelgat (mm)">band <input id="stlBand" type="text" inputmode="decimal" autocomplete="off" value="0.04" style="width:52px"></label><label style="flex:none" title="Tot deze afstand (mm) hoort een modelgat nog bij een NC-gat">zoek <input id="stlZoek" type="text" inputmode="decimal" autocomplete="off" value="2" style="width:44px"></label></div>
+<div id="stlAutoInfo" style="font-size:12px;color:#4de1ff;margin-bottom:4px"></div>
+<div id="stlAutoLive" style="font-size:12px;margin-bottom:6px"></div>
 <div id="stlMeetInfo" style="font-size:12px;color:#4de1ff;margin-bottom:6px"></div>
 <div id="stlInfo" style="font-size:12px;color:#9aa6c4;margin-bottom:8px"></div>
 <div style="font-size:12px;color:#9aa6c4;margin-bottom:4px">Dit punt van het model komt op het nulpunt van het programma:</div>
@@ -208,7 +213,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v14-12 20:52</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v22-12 13:22</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><button id="stlBtn" title="STL-model laden en uitlijnen">🧊 STL</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -1712,6 +1717,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   }
   const fm = v => (Math.round(v * 10) / 10).toString();
   function stlInfo() {   // alleen de bestandsnaam; een waarschuwing als het model niet dicht getekend kan worden
+    autoKnoppen();
     const el = $('stlInfo'); if (!el) return;
     if (!stl.tv) { el.textContent = 'Nog geen STL gekozen.'; return; }
     el.innerHTML = `<b>${esc(stl.naam)}</b> · ${stl.nTri} driehoeken` + (/^ALLEEN LIJNEN/.test(stl.modus || '') ? `<br><span style="color:#ff9a9a">${esc(stl.modus)}</span>` : '');
@@ -1732,6 +1738,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
   function stlUitUI() {
     const g = id => parseFloat(String($(id).value).replace(',', '.')) || 0;
     Object.assign(stl.p, { ax: +$('stlAx').value, ay: +$('stlAy').value, az: +$('stlAz').value, ox: g('stlOx'), oy: g('stlOy'), oz: g('stlOz'), rot: g('stlRot'), rx: g('stlRotX'), ry: g('stlRotY'), tonen: $('stlTonen').checked, vlak: $('stlVlak').checked, dicht: $('stlDicht').checked, verberg: $('stlVerberg').checked, nul: $('stlNulTonen').checked });
+    { const ai = $('stlAutoInfo'); if (ai) ai.textContent = ''; }   // de melding van Auto klopt na een handmatige wijziging niet meer
     stlBewaar(); stlZet();
   }
   function stlNaarUI() {
@@ -1743,7 +1750,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     clearTimeout(stlBewaar.t);
     stlBewaar.t = setTimeout(() => { if (stl.buf && bestandsnaam) sPut('stl:' + bestandsnaam, { naam: stl.naam, buf: stl.buf, p: Object.assign({}, stl.p) }); }, 600);
   }
-  function stlLeeg() { stl.aan = false; stl.tv = stl.ew = stl.tw = stl.tf = stl.buf = null; stl.ea = stl.eb = stl.ef = stl.pos = stl.adj = stl.wpos = null; stl.wbb = null; stlPik.stap = 0; stlPik.van = null; stlPik.meet = null; stlPik.vlak = null; stlPik.vorig = null; if ($('meetTxt')) { stlTekst(); $('meetWin').classList.remove('aan'); } if ($('stlVan')) { stlPikZet(false); if (0) { $('stlVlakInfo').classList.remove('actief'); $('stlVlakInfo').textContent = 'Vlak/gat info'; $('stlGat').classList.remove('actief'); $('stlGat').textContent = 'Gat meten'; $('stlVan').classList.remove('actief'); $('stlVan').textContent = 'Verplaats van → naar'; $('stlMeet').classList.remove('actief'); $('stlMeet').textContent = 'Punt→punt'; $('stlMeetInfo').textContent = ''; } } }
+  function stlLeeg() { autoReset(); stl.aan = false; stl.tv = stl.ew = stl.tw = stl.tf = stl.buf = null; stl.ea = stl.eb = stl.ef = stl.pos = stl.adj = stl.wpos = null; stl.wbb = null; stlPik.stap = 0; stlPik.van = null; stlPik.meet = null; stlPik.vlak = null; stlPik.vorig = null; if ($('meetTxt')) { stlTekst(); $('meetWin').classList.remove('aan'); } if ($('stlVan')) { stlPikZet(false); if (0) { $('stlVlakInfo').classList.remove('actief'); $('stlVlakInfo').textContent = 'Vlak/gat info'; $('stlGat').classList.remove('actief'); $('stlGat').textContent = 'Gat meten'; $('stlVan').classList.remove('actief'); $('stlVan').textContent = 'Verplaats van → naar'; $('stlMeet').classList.remove('actief'); $('stlMeet').textContent = 'Punt→punt'; $('stlMeetInfo').textContent = ''; } } }
   async function stlVoorProgramma() {   // bij een (nieuw) programma: het bijbehorende model terughalen, anders niets tonen
     stlLeeg(); stlInfo();
     const naam = bestandsnaam, rec = await sGet('stl:' + naam);
@@ -1754,7 +1761,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     const tv = stlParse(buf), b = stlBouw(tv);
     Object.assign(stl, { aan: true, naam, tv, nTri: tv.length / 9, ev: b.ev, nEdge: b.nEdge, bb: b.bb, nrm: b.nrm, ea: b.ea, eb: b.eb, ef: b.ef, pos: b.pos, adj: null, wpos: null });
     stl.p = { ax: 0, ay: 0, az: 2, ox: 0, oy: 0, oz: 0, rot: 0, rx: 0, ry: 0, tonen: true, vlak: true, dicht: true, nul: true };
-    stl.buf = buf; if (pOpg) Object.assign(stl.p, pOpg);
+    autoReset(); stl.buf = buf; if (pOpg) Object.assign(stl.p, pOpg);
     stlNaarUI(); stlZet(); if (!pOpg) stlFit(); stlBewaar();
     if (!stil) status('STL geladen: ' + naam + ' (' + stl.nTri + ' driehoeken' + (stl.nEdge >= 80000 ? ', alleen de langste 80.000 randen getoond' : '') + ')', true); else status('STL bij dit programma teruggehaald: ' + naam, true);
   }
@@ -1764,6 +1771,278 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     view.scale = 1; let m = [1, 1];
     for (const x of [w[0][0], w[1][0]]) for (const y of [w[0][1], w[1][1]]) for (const z of [w[0][2], w[1][2]]) { projectie(x, y, z, o); m[0] = Math.max(m[0], Math.abs(o[0] - W / 2)); m[1] = Math.max(m[1], Math.abs(o[1] - H / 2)); }
     view.scale = Math.min((W * 0.44) / m[0], (H * 0.44) / m[1]); fitSchaal = view.scale; tekenen();
+  }
+  // ================= Auto uitlijnen: het STL-model op de NC-gaten leggen =================
+  // Zelfde stemmethode als "Auto" in het modelvenster van NCInsight (Windows): NC-gaten en modelgaten met
+  // dezelfde richting stemmen op de verschuiving dwars op die richting; daarna verfijnen met kleinste kwadraten.
+  // Er wordt alleen verschoven, en gedraaid om Z in stappen van 90 graden als je zelf nog niet gedraaid hebt.
+  var autoOpt = { band: 0.04, zoek: 2, minD: 1, maxD: 40 };   // band: toegestane afwijking (mm); zoek: zoekafstand (mm); minD/maxD: diameters van modelgaten
+  var autoSt = { stack: [], gebruikt: false, mg: null, cache: null };
+  const aD3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const aMin = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const aKruis = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const aNorm = a => { const l = Math.hypot(a[0], a[1], a[2]); return l < 1e-9 ? [1, 0, 0] : [a[0] / l, a[1] / l, a[2] / l]; };
+  function aLos3(A, b) {   // 3x3 stelsel oplossen (Gauss met pivot); null als het niet kan
+    const m = [0, 1, 2].map(i => [A[i][0], A[i][1], A[i][2], b[i]]);
+    for (let c = 0; c < 3; c++) {
+      let p = c; for (let r = c + 1; r < 3; r++) if (Math.abs(m[r][c]) > Math.abs(m[p][c])) p = r;
+      if (Math.abs(m[p][c]) < 1e-12) return null;
+      if (p !== c) { const t = m[c]; m[c] = m[p]; m[p] = t; }
+      for (let r = 0; r < 3; r++) { if (r === c) continue; const f = m[r][c] / m[c][c]; for (let j = c; j < 4; j++) m[r][j] -= f * m[c][j]; }
+    }
+    return [m[0][3] / m[0][0], m[1][3] / m[1][1], m[2][3] / m[2][2]];
+  }
+  function aBep(A, b, e, w, g) { for (let i = 0; i < 3; i++) { for (let j = 0; j < 3; j++) A[i][j] += g * e[i] * e[j]; b[i] += g * w * e[i]; } }
+  function autoTf(p) {   // zoals stlZet, maar zonder iets te veranderen: model -> wereld voor instelling p
+    const bb = stl.bb, c0 = [0, 1, 2].map(a => (bb[0][a] + bb[1][a]) / 2), d = Math.PI / 180;
+    const cX = Math.cos((p.rx || 0) * d), sX = Math.sin((p.rx || 0) * d), cY = Math.cos((p.ry || 0) * d), sY = Math.sin((p.ry || 0) * d), cZ = Math.cos((p.rot || 0) * d), sZ = Math.sin((p.rot || 0) * d);
+    const rv = (x, y, z) => { let y1 = cX * y - sX * z, z1 = sX * y + cX * z; y = y1; z = z1; const x1 = cY * x + sY * z; z = -sY * x + cY * z; x = x1; return [cZ * x - sZ * y, sZ * x + cZ * y, z]; };
+    const rb = [[1e30, 1e30, 1e30], [-1e30, -1e30, -1e30]];
+    for (const x of [bb[0][0], bb[1][0]]) for (const y of [bb[0][1], bb[1][1]]) for (const z of [bb[0][2], bb[1][2]]) {
+      const o = rv(x - c0[0], y - c0[1], z - c0[2]); for (let a = 0; a < 3; a++) { if (o[a] < rb[0][a]) rb[0][a] = o[a]; if (o[a] > rb[1][a]) rb[1][a] = o[a]; }
+    }
+    const an = [0, 1, 2].map(a => [rb[0][a], (rb[0][a] + rb[1][a]) / 2, rb[1][a]][[p.ax, p.ay, p.az][a]]);
+    return { rv, tf: (x, y, z) => { const q = rv(x - c0[0], y - c0[1], z - c0[2]); return [q[0] - an[0] + (p.ox || 0), q[1] - an[1] + (p.oy || 0), q[2] - an[2] + (p.oz || 0)]; } };
+  }
+  function autoModelGaten() {   // ronde gaten uit het STL (in modelcoordinaten): gesloten lussen van scherpe randen die een cirkel zijn; lussen op dezelfde hartlijn horen bij een gat
+    if (autoSt.mg && autoSt.mg.bron === stl.pos && autoSt.mg.minD === autoOpt.minD && autoSt.mg.maxD === autoOpt.maxD) return autoSt.mg.lijst;
+    const ea = stl.ea, eb = stl.eb, pos = stl.pos, nE = ea.length, A = stlAdj(), bezocht = new Uint8Array(nE), holes = [];
+    for (let k0 = 0; k0 < nE; k0++) {
+      if (bezocht[k0]) continue;
+      bezocht[k0] = 1;
+      const verts = [ea[k0]]; let cur = eb[k0], prev = k0, sluit = false;
+      for (let it = 0; it < 5000; it++) {
+        let next = -1, cnt = 0;
+        for (let j = A.off[cur]; j < A.off[cur + 1]; j++) { const e = A.list[j]; cnt++; if (e !== prev) next = e; }
+        if (cnt !== 2 || next < 0) break;
+        if (next === k0) { sluit = true; break; }
+        if (bezocht[next]) break;
+        bezocht[next] = 1; verts.push(cur);
+        cur = ea[next] === cur ? eb[next] : ea[next]; prev = next;
+      }
+      if (!sluit || verts.length < 8) continue;
+      const ci = stlCirkel(verts.map(i => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]]));
+      if (!ci) continue;
+      const dia = ci.r * 2; if (dia < autoOpt.minD || dia > autoOpt.maxD) continue;
+      let n = ci.n; const f = n.find(c => Math.abs(c) > 1e-4); if (f < 0) n = n.map(c => -c);
+      const L = { c: ci.c, n, r: ci.r };
+      let h = null;
+      for (const H of holes) {
+        if (Math.abs(aD3(L.n, H.n)) < 0.9995 || Math.abs(L.r - H.r) > 0.03 * H.r + 0.02) continue;
+        const v = aMin(L.c, H.c), dd = aD3(v, H.n);
+        if (Math.hypot(v[0] - dd * H.n[0], v[1] - dd * H.n[1], v[2] - dd * H.n[2]) > 0.05 + 0.01 * H.r) continue;
+        h = H; break;
+      }
+      const ax = aD3(L.c, h ? h.n : L.n);
+      if (!h) holes.push({ c: L.c, n: L.n, r: L.r, a0: ax, a1: ax }); else { h.a0 = Math.min(h.a0, ax); h.a1 = Math.max(h.a1, ax); }
+    }
+    autoSt.mg = { bron: stl.pos, minD: autoOpt.minD, maxD: autoOpt.maxD, lijst: holes };
+    return holes;
+  }
+  function autoWereldGaten(p) {   // de modelgaten in wereldcoordinaten voor instelling p (ox/oy/oz van p tellen mee); e1/e2 = de twee uiteinden op de hartlijn
+    const T = autoTf(p), uit = [];
+    for (const H of autoModelGaten()) {
+      const dc = aD3(H.c, H.n), pa = a => [H.c[0] + H.n[0] * (a - dc), H.c[1] + H.n[1] * (a - dc), H.c[2] + H.n[2] * (a - dc)];
+      let a0 = H.a0, a1 = H.a1; const enkel = a1 - a0 < 0.01;   // een gat met maar een rand: de diepte is onbekend
+      const e1 = T.tf(...pa(a0)), e2 = T.tf(...pa(a1)), nw = T.rv(H.n[0], H.n[1], H.n[2]);
+      uit.push({ n: nw, e1, e2, r: H.r, enkel });
+    }
+    return uit;
+  }
+  function autoNcPlekken() {   // een plek per hartlijn van NC-gaten (gaten van verschillende tools op dezelfde plek tellen een keer)
+    const uit = [];
+    for (const [k, idxs] of gatMap) {
+      let d = null, q1 = null, q2 = null, s1 = Infinity, s2 = -Infinity, p = null;
+      for (const i of idxs) {
+        const g = res.gaten[i]; if (!g) continue;
+        const top = [g.x, g.y, g.z], bod = g.bx !== undefined ? [g.bx, g.by, g.bzm] : top;
+        if (!p) p = top;
+        if (!d) {
+          const v = aMin(bod, top), l = Math.hypot(v[0], v[1], v[2]);
+          if (l > 1e-6) d = [v[0] / l, v[1] / l, v[2] / l];
+          else { const sc = res.secties && res.secties[g.sec], M = sc && (sc.Mnom || sc.M); d = M ? aNorm([M[0][2], M[1][2], M[2][2]]) : [0, 0, 1]; }
+        }
+        for (const q of [top, bod]) { const s = aD3(q, d); if (s < s1) { s1 = s; q1 = q; } if (s > s2) { s2 = s; q2 = q; } }
+      }
+      if (p && d) uit.push({ k, p, d, q1, q2 });
+    }
+    return uit;
+  }
+  function autoHoort(pl, m, o, zoek) {   // dwarsafstand NC-gat tot het modelgat (model + o), of -1 als ze niet bij elkaar horen
+    if (Math.abs(aD3(pl.d, m.n)) < 0.999) return -1;
+    const vx = pl.p[0] - m.e1[0] - o[0], vy = pl.p[1] - m.e1[1] - o[1], vz = pl.p[2] - m.e1[2] - o[2], a = vx * m.n[0] + vy * m.n[1] + vz * m.n[2];
+    const d = Math.hypot(vx - a * m.n[0], vy - a * m.n[1], vz - a * m.n[2]);
+    if (d > zoek) return -1;
+    const ta = aD3(m.e1, m.n) + aD3(o, m.n), tb = aD3(m.e2, m.n) + aD3(o, m.n);
+    let lo = Math.min(ta, tb), hi = Math.max(ta, tb); if (m.enkel) { lo -= 50; hi += 50; }
+    const n1 = aD3(pl.q1, m.n), n2 = aD3(pl.q2, m.n), nlo = Math.min(n1, n2), nhi = Math.max(n1, n2);
+    return (nhi >= lo - 1 && nlo <= hi + 1) ? d : -1;
+  }
+  function autoIndex(mh) {   // modelgaten per richting en per blok van 10 mm dwars op die richting, zodat niet elk NC-gat met elk modelgat vergeleken hoeft te worden
+    if (mh.idx) return mh.idx;
+    const kl = [];
+    for (const m of mh) {
+      let k = null; for (const c of kl) if (Math.abs(aD3(c.d, m.n)) > 0.999) { k = c; break; }
+      if (!k) { const d = m.n, hulp = Math.abs(d[0]) > 0.9 ? [0, 1, 0] : [1, 0, 0], u = aNorm(aKruis(d, hulp)); k = { d, u, v: aKruis(d, u), cel: new Map() }; kl.push(k); }
+      const key = (Math.round(aD3(m.e1, k.u) / 10) + 100000) * 1000000 + (Math.round(aD3(m.e1, k.v) / 10) + 100000), l = k.cel.get(key);
+      if (l) l.push(m); else k.cel.set(key, [m]);
+    }
+    mh.idx = kl; return kl;
+  }
+  function autoKand(pl, mh, o, zoek) {   // de modelgaten die in de buurt van dit NC-gat kunnen liggen (voor de exacte controle in autoHoort)
+    const uit = [], q = [pl.p[0] - o[0], pl.p[1] - o[1], pl.p[2] - o[2]], r = Math.ceil((zoek + 8) / 10);
+    for (const k of autoIndex(mh)) {
+      const ci = Math.round(aD3(q, k.u) / 10), cj = Math.round(aD3(q, k.v) / 10);
+      for (let i = ci - r; i <= ci + r; i++) for (let j = cj - r; j <= cj + r; j++) { const l = k.cel.get((i + 100000) * 1000000 + (j + 100000)); if (l) for (const m of l) uit.push(m); }
+    }
+    return uit;
+  }
+  function autoTel(plekken, mh, o) {   // aantal NC-gaten binnen de band, en aantal NC-gaten met een modelgat binnen de zoekafstand
+    let ok = 0, gekoppeld = 0;
+    for (const pl of plekken) {
+      let best = -1;
+      for (const m of autoKand(pl, mh, o, autoOpt.zoek)) { const d = autoHoort(pl, m, o, autoOpt.zoek); if (d >= 0 && (best < 0 || d < best)) best = d; }
+      if (best >= 0) { gekoppeld++; if (best <= autoOpt.band) ok++; }
+    }
+    return { ok, gekoppeld };
+  }
+  function autoVerschuiving(plekken, mh) {   // stemmen op de verschuiving van het model: { o:[x,y,z] } of null
+    const cel = 0.1, A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], b = [0, 0, 0], klassen = []; let nBep = 0;
+    for (const pl of plekken) if (!klassen.some(d => Math.abs(aD3(d, pl.d)) > 0.999)) klassen.push(pl.d);
+    for (const d of klassen) {
+      const hulp = Math.abs(d[0]) > 0.9 ? [0, 1, 0] : [1, 0, 0], u = aNorm(aKruis(d, hulp)), v = aKruis(d, u);
+      const ncAll = plekken.filter(pl => Math.abs(aD3(pl.d, d)) > 0.999), mKl = mh.filter(m => Math.abs(aD3(m.n, d)) > 0.999);
+      if (!ncAll.length || !mKl.length) continue;
+      // bij heel veel gaten stemt alleen een steekproef van ongeveer 400 (vaste pseudo-willekeurige keuze; een regelmatige steekproef zou bij een rooster van gaten de randverliezen verstoppen)
+      const frac = 400 / ncAll.length, ncKl = frac >= 1 ? ncAll : ncAll.filter((x, i) => ((Math.imul(i + 1, 2654435761) >>> 0) / 4294967296) < frac);
+      const stem = new Map();
+      for (const pl of ncKl) for (const m of mKl) {
+        const df = aMin(pl.p, m.e1), du = aD3(df, u), dv = aD3(df, v);
+        if (Math.abs(du) > 5000 || Math.abs(dv) > 5000) continue;
+        const sl = (Math.round(du / cel) + 100000) * 1000000 + (Math.round(dv / cel) + 100000);
+        stem.set(sl, (stem.get(sl) || 0) + 1);
+      }
+      // de stemmen van een cel en zijn buren tellen samen, zodat een afwijking van een paar honderdste mm de stemmen niet over twee cellen verdeelt
+      let bk = 0, ba = 0, bs = 0;
+      for (const [sl, c] of stem) {
+        let som = 0; for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) som += stem.get(sl + di * 1000000 + dj) || 0;
+        if (som > bs || (som === bs && c > ba)) { bs = som; ba = c; bk = sl; }
+      }
+      ba = bs;
+      if (ba < (ncAll.length === 1 && mKl.length === 1 ? 1 : 2)) continue;
+      const du0 = (Math.floor(bk / 1000000) - 100000) * cel, dv0 = ((bk % 1000000) - 100000) * cel;
+      aBep(A, b, u, du0, ba); aBep(A, b, v, dv0, ba); nBep += 2;
+      // langs de richting: de bovenkant van het NC-gat op een uiteinde van het modelgat; weegt nauwelijks mee (alleen als de dwarse stemmen die richting niet vastleggen)
+      const axs = new Map(), axw = new Map();
+      for (const pl of ncKl) for (const m of mKl) {
+        const df = aMin(pl.p, m.e1);
+        if (Math.abs(aD3(df, u) - du0) > 0.3 || Math.abs(aD3(df, v) - dv0) > 0.3) continue;
+        // het NC-gat begint op het oppervlak: bij bekende diepte telt alleen de ingangsrand van het modelgat (de rand die naar de gereedschapsrichting kijkt), anders zou het model 1 diepte te hoog of te laag kunnen komen
+        let eind = [m.e1, m.e2];
+        if (pl.q2 && aD3(aMin(pl.q2, pl.q1), d) > 0.05 && !m.enkel) eind = [aD3(m.e1, d) <= aD3(m.e2, d) ? m.e1 : m.e2];
+        for (const e of eind) { const w = aD3(aMin(pl.p, e), d), sl = Math.round(w / cel) + 1000000; axs.set(sl, (axs.get(sl) || 0) + 1); axw.set(sl, (axw.get(sl) || 0) + w); }
+      }
+      let ak = 0, aa = 0, as = 0;
+      for (const [sl, c] of axs) { const som = c + (axs.get(sl - 1) || 0) + (axs.get(sl + 1) || 0); if (som > as || (som === as && c > aa)) { as = som; aa = c; ak = sl; } }
+      aa = as;
+      if (aa >= 2) {   // gemiddelde van de werkelijke verschillen in deze cel en zijn buren (niet het celmidden, dat is maar op 0.05 mm nauwkeurig)
+        let sw = 0; for (const j of [ak - 1, ak, ak + 1]) sw += axw.get(j) || 0;
+        aBep(A, b, d, sw / aa, aa * 0.001); nBep++;
+      }
+    }
+    if (!nBep) return null;
+    for (let i = 0; i < 3; i++) A[i][i] += 1e-9;
+    let t = aLos3(A, b); if (!t) return null;
+    for (const lim of [1.0, 0.3, 0.15]) {   // verfijnen met alle gaten die nu op elkaar liggen
+      const A3 = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], b3 = [0, 0, 0]; let n = 0;
+      for (const pl of plekken) {
+        let bm = null, bd = Infinity;
+        for (const m of autoKand(pl, mh, t, lim)) { const d = autoHoort(pl, m, t, lim); if (d >= 0 && d < bd) { bd = d; bm = m; } }
+        if (!bm) continue;
+        const r = bm.n, v = aMin(pl.p, bm.e1), dd = aD3(v, r), pv = [v[0] - dd * r[0], v[1] - dd * r[1], v[2] - dd * r[2]];
+        for (let i = 0; i < 3; i++) { for (let j = 0; j < 3; j++) A3[i][j] += (i === j ? 1 : 0) - r[i] * r[j]; b3[i] += pv[i]; }
+        n++;
+      }
+      if (!n) continue;
+      for (let i = 0; i < 3; i++) { A3[i][i] += 1e-6; b3[i] += 1e-6 * t[i]; }
+      const op = aLos3(A3, b3); if (op) t = op;
+    }
+    return { o: t };
+  }
+  function autoStatusBereken(plekken, mh, o) {   // per NC-plek: 0 binnen de band, 1 buiten de band (er is wel een modelgat binnen de zoekafstand), 2 geen modelgat in de buurt
+    const st = new Map(); let ok = 0, fout = 0, extra = 0;
+    for (const pl of plekken) {
+      let best = -1;
+      for (const m of autoKand(pl, mh, o, autoOpt.zoek)) { const d = autoHoort(pl, m, o, autoOpt.zoek); if (d >= 0 && (best < 0 || d < best)) best = d; }
+      const s = best < 0 ? 2 : best <= autoOpt.band ? 0 : 1;
+      st.set(pl.k, { s, d: best }); if (s === 0) ok++; else if (s === 1) fout++; else extra++;
+    }
+    return { st, ok, fout, extra, n: plekken.length };
+  }
+  function autoBereken() {   // rekent alleen: { fout } bij een probleem, anders { tekst, nieuw: {rot,o}|null, ... }
+    if (!stl.tv || !stl.aan || !stl.pos) return { fout: 'Laad eerst een STL-model.' };
+    if (!res || !res.gaten || !res.gaten.length) return { fout: 'Het programma heeft geen gaten (boorcycli) om op uit te lijnen.' };
+    const modelGaten = autoModelGaten();
+    if (!modelGaten.length) return { fout: 'Geen ronde gaten in het model gevonden (diameter ' + autoOpt.minD + ' tot ' + autoOpt.maxD + ' mm). Staan de randen van de gaten in het STL?' };
+    const plekken = autoNcPlekken(); if (!plekken.length) return { fout: 'Geen NC-gaten gevonden.' };
+    const p = stl.p, huidigRot = p.rot || 0, eigenDraai = !!(p.rot || p.rx || p.ry);
+    const norm = h => ((h % 360) + 360) % 360;
+    const nu = autoStatusBereken(plekken, autoWereldGaten(Object.assign({}, p, { ox: 0, oy: 0, oz: 0 })), [p.ox || 0, p.oy || 0, p.oz || 0]);
+    const kand = eigenDraai ? [huidigRot] : [0, 90, 180, 270];
+    let beste = null;
+    for (const hoek of kand) {
+      const mh = autoWereldGaten(Object.assign({}, p, { rot: hoek, ox: 0, oy: 0, oz: 0 })), v = autoVerschuiving(plekken, mh);
+      if (!v) continue;
+      const o = v.o.map(x => Math.round(x * 1000) / 1000), sc = autoTel(plekken, mh, o);
+      if (!beste || sc.ok > beste.ok || (sc.ok === beste.ok && sc.gekoppeld > beste.gekoppeld)) beste = { rot: hoek, o, ok: sc.ok, gekoppeld: sc.gekoppeld };
+    }
+    if (!beste) return { fout: 'Geen overeenkomst tussen de NC-gaten en de gaten in het model gevonden; stel de verschuiving zelf in.' };
+    const n0 = plekken.length;
+    if (beste.ok < 3 && Math.min(n0, modelGaten.length) >= 3) {   // twee gaten die toevallig op elkaar vallen is geen bewijs
+      return { nieuw: null, n: n0, ok: nu.ok, tekst: 'Auto: geen betrouwbare overeenkomst gevonden (bij de beste uitlijning vallen maar ' + beste.ok + ' van ' + n0 + ' NC-gaten binnen de band); uitlijning niet gewijzigd. Stel de verschuiving zelf in, of pas band en zoek aan.' };
+    }
+    const nuKoppel = plekken.length - nu.extra;
+    let beter;
+    if (beste.ok !== nu.ok) beter = beste.ok > nu.ok;
+    else if (beste.gekoppeld !== nuKoppel) beter = beste.gekoppeld > nuKoppel;
+    else beter = norm(beste.rot) === norm(huidigRot) && [0, 1, 2].every(i => Math.abs(beste.o[i] - [p.ox || 0, p.oy || 0, p.oz || 0][i]) <= 0.5);
+    const n = plekken.length, f1 = x => (Math.round(x * 1000) / 1000).toString();
+    if (!beter) return { nieuw: null, n, ok: nu.ok, tekst: 'Auto: ongewijzigd, want Auto gaf niet meer gaten binnen de band (nu ' + nu.ok + ' van ' + n + ', met Auto ' + beste.ok + ').' };
+    return { nieuw: { rot: beste.rot, o: beste.o }, n, voor: nu.ok, na: beste.ok,
+      tekst: 'Auto: ' + beste.ok + ' van ' + n + ' NC-gaten binnen ' + autoOpt.band + ' mm van een modelgat (was ' + nu.ok + '). Verschuiving X ' + f1(beste.o[0]) + ' Y ' + f1(beste.o[1]) + ' Z ' + f1(beste.o[2]) + (norm(beste.rot) !== norm(huidigRot) ? ', draaiing om Z ' + norm(beste.rot) + '°' : '') + '.' };
+  }
+  function autoStatus() {   // status per NC-plek voor de huidige uitlijning (met cache); null als er niets te vergelijken is
+    if (!autoSt || !autoSt.gebruikt || !stl.aan || !stl.pos || !stl.bb || !res || !res.gaten || !res.gaten.length) return null;
+    const p = stl.p, sl = [p.ox, p.oy, p.oz, p.rot, p.rx, p.ry, p.ax, p.ay, p.az, autoOpt.band, autoOpt.zoek, autoOpt.minD, autoOpt.maxD].join('|'), c = autoSt.cache;
+    if (c && c.sl === sl && c.pos === stl.pos && c.res === res) return c.uit;
+    const plekken = autoNcPlekken(), uit = plekken.length ? autoStatusBereken(plekken, autoWereldGaten(Object.assign({}, p, { ox: 0, oy: 0, oz: 0 })), [p.ox || 0, p.oy || 0, p.oz || 0]) : null;
+    autoSt.cache = { sl, pos: stl.pos, res, uit }; return uit;
+  }
+  function autoReset() {   // een ander model of programma: de Auto-geschiedenis en de berekende gaten vergeten
+    if (!autoSt) return;
+    autoSt.stack = []; autoSt.gebruikt = false; autoSt.mg = null; autoSt.cache = null;
+    const i = $('stlAutoInfo'); if (i) i.textContent = '';
+    autoKnoppen();
+  }
+  function autoKnoppen() {   // knoppen aan/uit en de regel met het aantal gaten binnen/buiten de band
+    const a = $('stlAuto'), t = $('stlAutoTerug'); if (!a || !t) return;
+    const n = autoSt ? autoSt.stack.length : 0;
+    a.disabled = !stl.tv; t.disabled = !n; t.textContent = n ? 'Auto ongedaan (' + n + ')' : 'Auto ongedaan';
+    const lv = $('stlAutoLive'); if (!lv) return;
+    let au = null; try { au = (autoSt && autoSt.gebruikt && $('stlAutoVgl').checked && stl.aan) ? autoStatus() : null; } catch (e) { au = null; }
+    lv.innerHTML = au ? `<span style="color:#35d07f">${au.ok} binnen de band</span> · <span style="color:#ff4d4d">${au.fout} erbuiten</span> · <span style="color:#b36bff">${au.extra} zonder modelgat</span>` : '';
+  }
+  function autoLeesOpt(opslaan) {   // band en zoekafstand uit de invoervelden
+    const g = (id, std) => { const v = parseFloat(String($(id).value).replace(',', '.')); return isFinite(v) && v > 0 ? v : std; };
+    autoOpt.band = Math.min(5, Math.max(0.001, g('stlBand', 0.04)));
+    autoOpt.zoek = Math.min(50, Math.max(autoOpt.band, g('stlZoek', 2)));
+    $('stlBand').value = autoOpt.band; $('stlZoek').value = autoOpt.zoek;
+    if (opslaan) { try { localStorage.setItem('ncinsight-autoopt', JSON.stringify({ band: autoOpt.band, zoek: autoOpt.zoek })); } catch (e) {} }
+  }
+  function autoInBeeld() {   // ligt het model na Auto buiten beeld, dan het beeld op het model zetten
+    if (!stl.wbb) return;
+    const w = stl.wbb, o = [0, 0, 0]; projectie((w[0][0] + w[1][0]) / 2, (w[0][1] + w[1][1]) / 2, (w[0][2] + w[1][2]) / 2, o);
+    if (!(o[0] >= 0 && o[0] <= W && o[1] >= 0 && o[1] <= H)) stlFit();
   }
   // --- STL-nulpunt tonen en "verplaats van -> naar" (twee punten aantikken) ---
   const stlPik = { stap: 0, van: null, modus: 'verplaats', meet: null, vlak: null };
@@ -2167,6 +2446,36 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     $('stlOx').value = fm((b[0][0] + b[1][0]) / 2); $('stlOy').value = fm((b[0][1] + b[1][1]) / 2); $('stlOz').value = fm(b[1][2]); stlUitUI(); stlFit();
   });
   $('stlBeeld').addEventListener('click', stlFit);
+  // --- Auto uitlijnen: knoppen ---
+  try { const o = JSON.parse(localStorage.getItem('ncinsight-autoopt') || 'null'); if (o && o.band > 0) { $('stlBand').value = o.band; if (o.zoek > 0) $('stlZoek').value = o.zoek; } } catch (e) {}
+  autoLeesOpt(false);
+  $('stlAuto').addEventListener('click', () => {
+    if (!stl.tv) { status('Laad eerst een STL-model.', true); return; }
+    autoLeesOpt(true);
+    const inf = $('stlAutoInfo'); inf.style.color = '#4de1ff'; inf.textContent = 'Auto: bezig…';
+    setTimeout(() => {   // even wachten zodat "bezig" zichtbaar wordt voor de (soms zware) berekening
+      let r; try { r = autoBereken(); } catch (e) { r = { fout: 'Auto uitlijnen is mislukt: ' + (e && e.message ? e.message : e) }; }
+      if (r.fout) { inf.style.color = '#ff9a9a'; inf.textContent = r.fout; autoKnoppen(); tekenen(); return; }
+      autoSt.gebruikt = true; $('stlAutoVgl').checked = true;
+      if (r.nieuw) {
+        const p = stl.p;
+        autoSt.stack.push({ ox: p.ox, oy: p.oy, oz: p.oz, rot: p.rot || 0, rx: p.rx || 0, ry: p.ry || 0, ax: p.ax, ay: p.ay, az: p.az, bron: stl.pos });
+        if (autoSt.stack.length > 10) autoSt.stack.shift();
+        Object.assign(p, { rot: r.nieuw.rot, ox: r.nieuw.o[0], oy: r.nieuw.o[1], oz: r.nieuw.o[2] });
+        stlNaarUI(); stlBewaar(); stlZet(); autoInBeeld();
+      }
+      inf.style.color = '#4de1ff'; inf.textContent = r.tekst; autoKnoppen(); tekenen();
+    }, 30);
+  });
+  $('stlAutoTerug').addEventListener('click', () => {
+    const s = autoSt.stack.pop(), inf = $('stlAutoInfo');
+    if (!s || s.bron !== stl.pos || !stl.tv) { autoSt.stack = []; autoKnoppen(); return; }
+    Object.assign(stl.p, { ox: s.ox, oy: s.oy, oz: s.oz, rot: s.rot, rx: s.rx, ry: s.ry, ax: s.ax, ay: s.ay, az: s.az });
+    stlNaarUI(); stlBewaar(); stlZet(); autoInBeeld();
+    inf.style.color = '#4de1ff'; inf.textContent = 'Auto ongedaan gemaakt: de uitlijning van daarvoor is terug.'; autoKnoppen(); tekenen();
+  });
+  $('stlAutoVgl').addEventListener('change', () => { if ($('stlAutoVgl').checked) autoSt.gebruikt = true; autoKnoppen(); tekenen(); });
+  for (const id of ['stlBand', 'stlZoek']) $(id).addEventListener('change', () => { autoLeesOpt(true); autoKnoppen(); tekenen(); });
   $('stlWis').addEventListener('click', () => { stlLeeg(); sPut('stl:' + bestandsnaam, null); stlInfo(); tekenen(); });
 
   let rafPending = false;
@@ -2290,6 +2599,21 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
         ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
         if ((gatMap.get(g.k) || []).length > 1 && isRep && (inSel(g.tool) || (selGat >= 0 && res.gaten[selGat].k === g.k))) {
           ctx.fillStyle = '#ffd9f4'; ctx.font = '10px sans-serif'; ctx.fillText('×' + gatMap.get(g.k).length, p0[0] + 5, p0[1] - 4);
+        }
+      }
+      // Auto uitlijnen: NC-gaten groen (binnen de band), rood (te ver van het modelgat) of paars (geen modelgat in de buurt)
+      const au = ($('stlAutoVgl') && $('stlAutoVgl').checked && stl.aan) ? autoStatus() : null;
+      if (au) {
+        const zf2 = fitSchaal > 0 ? Math.max(0.5, Math.min(1, Math.sqrt(fitSchaal / view.scale))) : 1, rr2 = Math.max(6, 12 * zf2);
+        ctx.lineWidth = 2.5; ctx.font = '10px sans-serif';
+        for (const g of gatVolgorde) {
+          if (!reps.has(g.i) || !vis[g.tool]) continue;
+          const e = au.st.get(g.k); if (!e) continue;
+          projectie(g.x, g.y, g.z, p0);
+          if (occ.aan && !occZicht(p0[0], p0[1], p0[2])) continue;
+          ctx.strokeStyle = e.s === 0 ? '#35d07f' : e.s === 1 ? '#ff4d4d' : '#b36bff';
+          ctx.beginPath(); ctx.arc(p0[0], p0[1], rr2, 0, 6.2832); ctx.stroke();
+          if (e.s === 1) { ctx.fillStyle = '#ff9a9a'; ctx.fillText(e.d.toFixed(2), p0[0] + rr2 + 2, p0[1] + 3); }
         }
       }
     }
