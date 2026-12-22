@@ -60,10 +60,10 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 #app.full #info{top:92px}
 #app.full #bar,#app.full #vlakken,#app.full #status{display:none!important}
 #app.full #tools,#app.full #codeWrap{display:none}
-#app.full.t-tools #tools{display:block;position:fixed;left:0;right:0;bottom:0;width:100%;height:42vh;height:var(--toolsH,42dvh);z-index:8;order:0;border-top:2px solid #3d4c6c}
-#app.full.t-code #codeWrap{display:flex;position:fixed;left:0;right:0;bottom:0;width:100%;height:var(--codeH,42dvh);z-index:8;order:0;border-top:2px solid #3d4c6c}
-#app.full.t-tools #view{bottom:42vh;bottom:var(--toolsH,42dvh);height:auto}
-#app.full.t-code #view{bottom:var(--codeH,42dvh);height:auto}
+#app.full.t-tools #tools{display:block;position:fixed;left:0;right:0;bottom:0;width:100%;height:42vh;height:var(--volH,42dvh);z-index:8;order:0;border-top:2px solid #3d4c6c}
+#app.full.t-code #codeWrap{display:flex;position:fixed;left:0;right:0;bottom:0;width:100%;height:var(--volH,42dvh);z-index:8;order:0;border-top:2px solid #3d4c6c}
+#app.full.t-tools #view{bottom:42vh;bottom:var(--volH,42dvh);height:auto}
+#app.full.t-code #view{bottom:var(--volH,42dvh);height:auto}
 #app.full.t-code.bwkMode #view{bottom:0}
 #app.full #main{display:block}
 #app.full #view{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;z-index:5;order:0}
@@ -83,10 +83,12 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 #codeGrip{position:absolute;z-index:6;left:0;top:0;bottom:0;width:16px;margin-left:-8px;cursor:ew-resize;touch-action:none;display:flex;align-items:center;justify-content:center}
 #codeGrip i{width:5px;height:56px;border-radius:3px;background:#5a6d94;opacity:.8}
 #codeGrip:active i{background:#9fb4e6}
+#app.full #codeGrip{left:0;right:0;top:-10px;bottom:auto;width:auto;height:20px;margin:0;cursor:ns-resize}
+#app.full #codeGrip i{width:56px;height:5px}
 #toolsGrip{display:none;touch-action:none;cursor:ns-resize;align-items:center;justify-content:center}
 #toolsGrip i{width:56px;height:5px;border-radius:3px;background:#5a6d94;opacity:.8}
 #toolsGrip:active i{background:#9fb4e6}
-#app.full.t-tools #toolsGrip{display:flex;position:fixed;left:0;right:0;bottom:calc(var(--toolsH,42dvh) - 4px);height:18px;z-index:9}
+#app.full.t-tools #toolsGrip{display:flex;position:fixed;left:0;right:0;bottom:calc(var(--volH,42dvh) - 4px);height:18px;z-index:9}
 #codeKop{padding:5px 9px;background:#1c1f29;color:#8fa0c4;border-bottom:1px solid #2b3040}
 #codeKop button,#editBar button{background:#2d3a52;color:#e6e9f2;border:1px solid #3d4c6c;padding:1px 7px;border-radius:3px;cursor:pointer;font:inherit;font-size:12px}
 #editBar.inl #editInp{display:none}
@@ -224,7 +226,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v22-12 22:20</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v22-12 22:35</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><button id="stlBtn" title="STL-model laden en uitlijnen">🧊 STL</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -3846,7 +3848,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     if (!res || !bestandsnaam || /\(voorbeeld\)/.test(bestandsnaam)) return;
     const st = { naam: bestandsnaam, selLine, selTool: selTool >= 0 ? toolGrp[selTool] : null, vis: vis.slice(), view: Object.assign({}, view), pivot: pivot ? pivot.slice() : null, opAs,
       selSec, selGat, simModus: !!sim.modus, snel: $('snel').value, tT: $('app').classList.contains('t-tools'), tC: $('app').classList.contains('t-code'),
-      codeH: document.documentElement.style.getPropertyValue('--codeH') || '', codeW: document.documentElement.style.getPropertyValue('--codeW') || '', toolsH: document.documentElement.style.getPropertyValue('--toolsH') || '' };
+      codeH: document.documentElement.style.getPropertyValue('--codeH') || '', codeW: document.documentElement.style.getPropertyValue('--codeW') || '', toolsH: document.documentElement.style.getPropertyValue('--toolsH') || '', volH: document.documentElement.style.getPropertyValue('--volH') || '' };
     const j = JSON.stringify(st); if (j === sessieLaatste) return; sessieLaatste = j; sPut('staat', st);
   }
   setInterval(sessieStaat, 3000);
@@ -3861,6 +3863,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       if (st.codeH) document.documentElement.style.setProperty('--codeH', st.codeH);
       if (st.codeW) document.documentElement.style.setProperty('--codeW', st.codeW);
       if (st.toolsH) document.documentElement.style.setProperty('--toolsH', st.toolsH);
+      { const vh = st.volH || st.codeH; if (vh) document.documentElement.style.setProperty('--volH', vh); }   // volledig beeld: tools en code delen één hoogte
       { const ap = $('app'); ap.classList.toggle('t-tools', !!st.tT); ap.classList.toggle('t-code', !!st.tC); }
       if (st.snel) { $('snel').value = st.snel; $('snelMi').value = st.snel; sim.snelGezet = true; }   // snelheid zoals hij stond
       window.dispatchEvent(new Event('resize'));
@@ -3884,7 +3887,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       const full = document.getElementById('app').classList.contains('full');
       let h = Math.round(h0 + (y0 - e.clientY));
       h = Math.max(110, Math.min(h, Math.round(window.innerHeight * (full ? 0.85 : 0.9))));
-      root.style.setProperty('--codeH', h + 'px');
+      root.style.setProperty(full ? '--volH' : '--codeH', h + 'px');
     } else {
       let b = Math.round(window.innerWidth - e.clientX);
       b = Math.max(240, Math.min(b, window.innerWidth - 260));
@@ -3907,7 +3910,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     const full = document.getElementById('app').classList.contains('full');
     let h = Math.round(h0 + (y0 - e.clientY));
     h = Math.max(90, Math.min(h, Math.round(window.innerHeight * (full ? 0.85 : 0.9))));
-    root.style.setProperty('--toolsH', h + 'px');
+    root.style.setProperty(full ? '--volH' : '--toolsH', h + 'px');
     window.dispatchEvent(new Event('resize'));
   });
   const stop = () => { if (act) { act = false; window.dispatchEvent(new Event('resize')); } };
