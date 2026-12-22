@@ -60,9 +60,9 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 #app.full #info{top:92px}
 #app.full #bar,#app.full #vlakken,#app.full #status{display:none!important}
 #app.full #tools,#app.full #codeWrap{display:none}
-#app.full.t-tools #tools{display:block;position:fixed;left:0;right:0;bottom:0;width:100%;height:42vh;height:42dvh;z-index:8;order:0;border-top:2px solid #3d4c6c}
+#app.full.t-tools #tools{display:block;position:fixed;left:0;right:0;bottom:0;width:100%;height:42vh;height:var(--toolsH,42dvh);z-index:8;order:0;border-top:2px solid #3d4c6c}
 #app.full.t-code #codeWrap{display:flex;position:fixed;left:0;right:0;bottom:0;width:100%;height:var(--codeH,42dvh);z-index:8;order:0;border-top:2px solid #3d4c6c}
-#app.full.t-tools #view{bottom:42vh;bottom:42dvh;height:auto}
+#app.full.t-tools #view{bottom:42vh;bottom:var(--toolsH,42dvh);height:auto}
 #app.full.t-code #view{bottom:var(--codeH,42dvh);height:auto}
 #app.full.t-code.bwkMode #view{bottom:0}
 #app.full #main{display:block}
@@ -83,6 +83,10 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 #codeGrip{position:absolute;z-index:6;left:0;top:0;bottom:0;width:16px;margin-left:-8px;cursor:ew-resize;touch-action:none;display:flex;align-items:center;justify-content:center}
 #codeGrip i{width:5px;height:56px;border-radius:3px;background:#5a6d94;opacity:.8}
 #codeGrip:active i{background:#9fb4e6}
+#toolsGrip{display:none;touch-action:none;cursor:ns-resize;align-items:center;justify-content:center}
+#toolsGrip i{width:56px;height:5px;border-radius:3px;background:#5a6d94;opacity:.8}
+#toolsGrip:active i{background:#9fb4e6}
+#app.full.t-tools #toolsGrip{display:flex;position:fixed;left:0;right:0;bottom:calc(var(--toolsH,42dvh) - 4px);height:18px;z-index:9}
 #codeKop{padding:5px 9px;background:#1c1f29;color:#8fa0c4;border-bottom:1px solid #2b3040}
 #codeKop button,#editBar button{background:#2d3a52;color:#e6e9f2;border:1px solid #3d4c6c;padding:1px 7px;border-radius:3px;cursor:pointer;font:inherit;font-size:12px}
 #editBar.inl #editInp{display:none}
@@ -130,12 +134,13 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  #app{height:auto;min-height:100%}
  #main{flex-direction:column;flex:none}
  #view{order:1;flex:none;height:58vh;min-height:320px}
- #tools{order:2;width:100%;height:26vh;border-right:0;border-top:1px solid #2b3040}
+ #tools{order:2;width:100%;height:var(--toolsH,26vh);border-right:0;border-top:1px solid #2b3040}
  #app.h-tools:not(.full) #view{height:84vh}
  #app.h-code:not(.full) #view{height:90vh}
  #app.h-tools.h-code:not(.full) #view{height:90vh}
  #codeGrip{left:0;right:0;top:-10px;bottom:auto;width:auto;height:20px;margin:0;cursor:ns-resize}
  #codeGrip i{width:56px;height:5px}
+ #app:not(.full):not(.h-tools) #toolsGrip{display:flex;order:2;flex:none;height:18px;background:#1c1f29;border-top:1px solid #2b3040}
  #codeWrap{order:3;width:100%;height:var(--codeH,38vh);border-left:0;border-top:1px solid #2b3040}
  #bar .hint{display:none}
  #editBar{position:fixed;left:0;right:0;bottom:0;z-index:20;border-top:1px solid #6b5a1a}
@@ -219,7 +224,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v22-12 21:55</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v22-12 22:20</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><button id="stlBtn" title="STL-model laden en uitlijnen">🧊 STL</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -233,6 +238,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  </div>
  <div id="vlakken"></div>
  <div id="main">
+  <div id="toolsGrip" title="Sleep om groter/kleiner te maken"><i></i></div>
   <div id="tools"></div>
   <div id="view"><canvas id="cv"></canvas><div id="info"></div><div id="recentLijst"></div><div id="toast"></div><div id="zBox" style="display:none"></div><button id="infoFab" title="Infovenster tonen" style="display:none">ℹ</button><div id="creditVol">Made by Gerwin Burgmeijer</div>
    <div id="mini"><button id="mX" title="Volledig beeld sluiten">✕</button><button data-m="open" title="NC-bestand openen">📂 Open</button><button data-m="recent" title="Recent geopende bestanden">🕘 Recent</button><button data-m="tools">Tools</button><button data-m="code">Code</button><button data-m="ijl">Ijl</button><button data-m="gaten">Gaten</button><button data-m="sim" title="Simulatie afspelen/stoppen">▶ Sim</button><button data-m="m1" title="Stoppen bij elke toolwissel (M1)">M1</button><button data-m="simsluit" title="Simulatie afsluiten en terug naar alle knoppen">✕ Sim sluiten</button><span class="simBr" style="display:none;flex-basis:100%;height:0"></span><label id="snelM" style="display:none;align-items:center;gap:5px;background:rgba(30,40,62,.88);border:1px solid #3d4c6c;border-radius:4px;padding:5px 10px;color:#e6e9f2">snelheid <input type="range" id="snelMi" min="-6" max="12" value="5" style="width:110px"></label><span class="simBr" style="display:none;flex-basis:100%;height:0"></span><span id="simTool" style="display:none;background:rgba(30,40,62,.88);border:1px solid #3d4c6c;border-radius:4px;padding:7px 10px;color:#ffe14d;font-weight:600"></span><button data-m="keer" title="Zijvlakken keren (kanteling de andere kant op)">Keren</button><button data-m="wissel" title="Wisselpositie instellen">📍 Wissel</button><button data-m="stl" title="STL-model laden en uitlijnen">STL</button><button data-m="swath" title="Freesbaan tonen (breedte van de tool)">Freesbaan</button><button data-m="3D">3D</button><button data-m="fit">⤢</button><button data-m="pivot">⌖</button><button data-m="pivotwis" style="display:none">⌖✕</button></div>
@@ -3840,7 +3846,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     if (!res || !bestandsnaam || /\(voorbeeld\)/.test(bestandsnaam)) return;
     const st = { naam: bestandsnaam, selLine, selTool: selTool >= 0 ? toolGrp[selTool] : null, vis: vis.slice(), view: Object.assign({}, view), pivot: pivot ? pivot.slice() : null, opAs,
       selSec, selGat, simModus: !!sim.modus, snel: $('snel').value, tT: $('app').classList.contains('t-tools'), tC: $('app').classList.contains('t-code'),
-      codeH: document.documentElement.style.getPropertyValue('--codeH') || '', codeW: document.documentElement.style.getPropertyValue('--codeW') || '' };
+      codeH: document.documentElement.style.getPropertyValue('--codeH') || '', codeW: document.documentElement.style.getPropertyValue('--codeW') || '', toolsH: document.documentElement.style.getPropertyValue('--toolsH') || '' };
     const j = JSON.stringify(st); if (j === sessieLaatste) return; sessieLaatste = j; sPut('staat', st);
   }
   setInterval(sessieStaat, 3000);
@@ -3854,6 +3860,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
     if (st && st.naam === t.naam) {
       if (st.codeH) document.documentElement.style.setProperty('--codeH', st.codeH);
       if (st.codeW) document.documentElement.style.setProperty('--codeW', st.codeW);
+      if (st.toolsH) document.documentElement.style.setProperty('--toolsH', st.toolsH);
       { const ap = $('app'); ap.classList.toggle('t-tools', !!st.tT); ap.classList.toggle('t-code', !!st.tC); }
       if (st.snel) { $('snel').value = st.snel; $('snelMi').value = st.snel; sim.snelGezet = true; }   // snelheid zoals hij stond
       window.dispatchEvent(new Event('resize'));
@@ -3883,6 +3890,24 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
       b = Math.max(240, Math.min(b, window.innerWidth - 260));
       root.style.setProperty('--codeW', b + 'px');
     }
+    window.dispatchEvent(new Event('resize'));
+  });
+  const stop = () => { if (act) { act = false; window.dispatchEvent(new Event('resize')); } };
+  g.addEventListener('pointerup', stop); g.addEventListener('pointercancel', stop);
+})();
+
+// --- tools-venster in hoogte slepen (volledig beeld en smalle schermen) ---
+(function () {
+  const g = document.getElementById('toolsGrip'), w = document.getElementById('tools'), root = document.documentElement;
+  if (!g || !w) return;
+  let act = false, y0 = 0, h0 = 0;
+  g.addEventListener('pointerdown', e => { act = true; y0 = e.clientY; h0 = w.getBoundingClientRect().height; try { g.setPointerCapture(e.pointerId); } catch (_) {} e.preventDefault(); });
+  g.addEventListener('pointermove', e => {
+    if (!act) return; e.preventDefault();
+    const full = document.getElementById('app').classList.contains('full');
+    let h = Math.round(h0 + (y0 - e.clientY));
+    h = Math.max(90, Math.min(h, Math.round(window.innerHeight * (full ? 0.85 : 0.9))));
+    root.style.setProperty('--toolsH', h + 'px');
     window.dispatchEvent(new Event('resize'));
   });
   const stop = () => { if (act) { act = false; window.dispatchEvent(new Event('resize')); } };
