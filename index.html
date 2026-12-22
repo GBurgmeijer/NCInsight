@@ -49,6 +49,8 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
 #app.h-code:not(.full) #codeWrap{display:none}
 #bar button.on{background:#7a2b6d;border-color:#b24aa3}
 #infoFab{position:absolute;right:8px;bottom:8px;z-index:7;width:42px;height:42px;border-radius:21px;background:rgba(30,40,62,.9);border:1px solid #3d4c6c;color:#9fc0ff;font-size:22px;line-height:1;cursor:pointer;padding:0}
+#creditVol{display:none;position:absolute;right:58px;bottom:14px;z-index:4;pointer-events:none;color:#6f7a99;font-size:11px;white-space:nowrap}
+#app.full #creditVol{display:block}
 #zBox{position:absolute;top:6px;left:6px;z-index:3;pointer-events:none;background:rgba(30,40,62,.88);border:1px solid #3d4c6c;border-radius:4px;padding:5px 9px;color:#7fe3a0;font:600 15px ui-monospace,Consolas,monospace}
 #mini{display:none;position:absolute;top:6px;right:6px;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 12px);z-index:4;font-size:12px}
 #mini button{background:rgba(30,40,62,.88);color:#e6e9f2;border:1px solid #3d4c6c;border-radius:4px;padding:5px 6px;font:inherit;cursor:pointer}
@@ -217,7 +219,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="bar">
   <button id="open">📂 Bestand openen</button><button id="plak">📋 Tekst plakken</button><button id="recent">🕘 Recent</button>
   <input type="file" id="file" hidden>
-  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v22-12 19:40</span>
+  <span id="bestand">geen bestand</span><span id="ver" title="Bouwtijd van deze versie" style="font-size:10px;color:#778">v22-12 21:55</span>
   <label><input type="checkbox" id="ijl" checked> Ijlgang tonen</label>
   <label><input type="checkbox" id="gaten" checked> Gaten</label>
   <button id="wisBtn" title="Wisselpositie van de machine instellen">📍 Wisselpositie</button><button id="stlBtn" title="STL-model laden en uitlijnen">🧊 STL</button><label title="Toont de breedte van de freesbaan (tooldiameter). Diameter onbekend? Tik in de toollijst op Ø."><input type="checkbox" id="swath"> Freesbaan</label>
@@ -232,7 +234,7 @@ html,body{margin:0;height:100%;background:#15171e;color:#dde1ea;font:13px/1.35 "
  <div id="vlakken"></div>
  <div id="main">
   <div id="tools"></div>
-  <div id="view"><canvas id="cv"></canvas><div id="info"></div><div id="recentLijst"></div><div id="toast"></div><div id="zBox" style="display:none"></div><button id="infoFab" title="Infovenster tonen" style="display:none">ℹ</button>
+  <div id="view"><canvas id="cv"></canvas><div id="info"></div><div id="recentLijst"></div><div id="toast"></div><div id="zBox" style="display:none"></div><button id="infoFab" title="Infovenster tonen" style="display:none">ℹ</button><div id="creditVol">Made by Gerwin Burgmeijer</div>
    <div id="mini"><button id="mX" title="Volledig beeld sluiten">✕</button><button data-m="open" title="NC-bestand openen">📂 Open</button><button data-m="recent" title="Recent geopende bestanden">🕘 Recent</button><button data-m="tools">Tools</button><button data-m="code">Code</button><button data-m="ijl">Ijl</button><button data-m="gaten">Gaten</button><button data-m="sim" title="Simulatie afspelen/stoppen">▶ Sim</button><button data-m="m1" title="Stoppen bij elke toolwissel (M1)">M1</button><button data-m="simsluit" title="Simulatie afsluiten en terug naar alle knoppen">✕ Sim sluiten</button><span class="simBr" style="display:none;flex-basis:100%;height:0"></span><label id="snelM" style="display:none;align-items:center;gap:5px;background:rgba(30,40,62,.88);border:1px solid #3d4c6c;border-radius:4px;padding:5px 10px;color:#e6e9f2">snelheid <input type="range" id="snelMi" min="-6" max="12" value="5" style="width:110px"></label><span class="simBr" style="display:none;flex-basis:100%;height:0"></span><span id="simTool" style="display:none;background:rgba(30,40,62,.88);border:1px solid #3d4c6c;border-radius:4px;padding:7px 10px;color:#ffe14d;font-weight:600"></span><button data-m="keer" title="Zijvlakken keren (kanteling de andere kant op)">Keren</button><button data-m="wissel" title="Wisselpositie instellen">📍 Wissel</button><button data-m="stl" title="STL-model laden en uitlijnen">STL</button><button data-m="swath" title="Freesbaan tonen (breedte van de tool)">Freesbaan</button><button data-m="3D">3D</button><button data-m="fit">⤢</button><button data-m="pivot">⌖</button><button data-m="pivotwis" style="display:none">⌖✕</button></div>
    <div id="leeg"><div><div style="font-size:18px;margin-bottom:8px">NCInsight – Toon baan</div>Sleep een NC-bestand (Heidenhain, Siemens, Fanuc, Okuma of ISO) hierheen,<br>of kies “Bestand openen” / “Tekst plakken” (in volledig beeld: 📂 Open / 🕘 Recent).<br><small>Het bestand blijft in je browser; er wordt niets verstuurd.</small><div style="margin-top:16px;font-size:12px;color:#6f7a99">Made by Gerwin Burgmeijer</div></div></div>
   </div>
